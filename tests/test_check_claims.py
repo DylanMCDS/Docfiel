@@ -633,3 +633,38 @@ def test_options_of_a_library_that_the_scan_does_not_read_are_unverifiable(root)
     ]
 
     assert results(root, shell("demo --reload"), facts=facts) == ["unverifiable"]
+
+
+@pytest.mark.parametrize(
+    ("command", "expected"),
+    [
+        ("pytest -ra tests/nope.py", "error"),
+        ("uv run pytest -rA --cache-clear tests/nope.py", "error"),
+        ("python -m pytest --strict-config tests/nope.py", "error"),
+        ("pytest --doctest-modules -rs tests/nope.py", "error"),
+        ("pytest --new-option tests/nope.py", "unverifiable"),
+        ("pytest --new-option worker/app/main.py", "ok"),
+        ("pytest --new-option tests/nope.py tests/other.py", "error"),
+        ("pytest --ignore tests/nope.py worker", "ok"),
+        ("docker compose up -y nosuch", "error"),
+        ("docker compose up --attach-dependencies nosuch", "error"),
+        ("docker compose up --new-option nosuch", "unverifiable"),
+        ("docker compose up --new-option db", "ok"),
+        ("docker compose up --new-option x nosuch", "error"),
+        ("docker compose up -t 10 --scale db=2 db", "ok"),
+        ("docker compose logs --since 10m nosuch", "error"),
+        ("docker compose rm -v nosuch", "error"),
+    ],
+)
+def test_an_unknown_option_never_makes_a_claim_correct(root, command, expected):
+    (root / "docker-compose.yml").write_text("services:\n  db:\n    image: x\n")
+
+    assert results(root, shell(command)) == [expected]
+
+
+@pytest.mark.parametrize("mark", ["'END-OF'", "\\EOF", '"END.OF"', "-END-OF"])
+def test_the_body_of_a_here_document_is_not_a_command(root, mark):
+    end = mark.strip("'\"\\").removeprefix("-")
+    commands = shell(f"cat > x.txt <<{mark}", "npm run other", end, "npm run nope")
+
+    assert [result for result in results(root, commands) if result != "unverifiable"] == ["error"]

@@ -214,9 +214,44 @@ _URL_SECRET = re.compile(
 )
 # Options that take no value: what follows them is an argument of the command.
 _PYTEST_FLAGS = re.compile(
-    r"-[qvsxl]+|--(?:lf|ff|nf|sw|last-failed|failed-first|stepwise|pdb|no-cov|no-header|no-summary"
-    r"|co|collect-only|exitfirst|verbose|quiet|disable-warnings|strict-markers)"
+    r"-[qvsxl]+|-r[A-Za-z]+|--(?:lf|ff|nf|sw|last-failed|failed-first|stepwise|pdb|no-cov|no-header|no-summary"
+    r"|co|collect-only|exitfirst|verbose|quiet|disable-warnings|strict-markers"
+    r"|strict-config|strict|cache-clear|doctest-modules|full-trace|showlocals|runxfail|setup-show"
+    r"|trace|fixtures|markers|stepwise-skip|new-first|no-showlocals)"
 )
+_PYTEST_VALUES = {
+    *(
+        "-k",
+        "-m",
+        "-p",
+        "-n",
+        "-c",
+        "-o",
+        "-W",
+        "--tb",
+        "--maxfail",
+        "--durations",
+        "--color",
+    ),
+    *(
+        "--ignore",
+        "--ignore-glob",
+        "--deselect",
+        "--rootdir",
+        "--confcutdir",
+        "--basetemp",
+    ),
+    *("--junitxml", "--junit-xml", "--cov-report", "--cov-config", "--cov-fail-under"),
+    *(
+        "--timeout",
+        "--dist",
+        "--log-level",
+        "--log-cli-level",
+        "--log-file",
+        "--reruns",
+        "--import-mode",
+    ),
+}
 _RUNNER_FLAGS = re.compile(
     r"-[euxv]+|--(?:watch|inspect|inspect-brk|test|enable-source-maps|no-warnings|trace-warnings)"
 )
@@ -236,11 +271,35 @@ _RUNNER_VALUES = {
     "-I",
 }
 _COMPOSE_FLAGS = re.compile(
-    r"-[dVfqasPiT]+|--(?:detach|build|no-build|force-recreate|no-recreate|no-deps|remove-orphans|wait"
+    r"-[dVfqasPiTy]+|--(?:yes|attach-dependencies|abort-on-container-failure|menu|dry-run"
+    r"|with-dependencies|check|print|orphans|no-trunc|detach|build|no-build|force-recreate|no-recreate|no-deps|remove-orphans|wait"
     r"|watch|no-log-prefix|no-color|abort-on-container-exit|always-recreate-deps|renew-anon-volumes"
     r"|quiet-pull|no-start|follow|timestamps|no-cache|push|force|stop|volumes|all|quiet|services"
     r"|ignore-pull-failures|include-deps|rm|interactive|tty|no-TTY|service-ports|use-aliases|privileged)"
 )
+# The same for the commands that take several services.
+_COMPOSE_LIST_VALUES = {
+    *("-t", "--timeout", "--wait-timeout", "--scale", "--signal", "--pull", "--policy"),
+    *(
+        "-n",
+        "--tail",
+        "--since",
+        "--until",
+        "--index",
+        "--progress",
+        "--format",
+        "--filter",
+    ),
+    *(
+        "--status",
+        "--exit-code-from",
+        "--attach",
+        "--no-attach",
+        "--build-arg",
+        "--memory",
+    ),
+    *("-m", "--ssh", "--builder"),
+}
 _COMPOSE_TTY = re.compile(r"-[dfiTt]*t[dfiTt]*")  # in `up` and `stop`, -t is a time
 _COMPOSE_VALUES = {
     "--name",
@@ -783,7 +842,8 @@ def _command_lines(language, start, lines):
             continue
         command, pending = pending + line, ""
         here = re.search(
-            r"(?<!<)<<(?!<)-?\s*[\"']?(\w+)", re.sub(r"(?:^|\s)#.*", "", command)
+            r"(?<!<)<<(?!<)-?\s*\\?[\"']?([\w.:@%+-]+)",
+            re.sub(r"(?:^|\s)#.*", "", command),
         )
         if here and last.get(here[1], 0) > number:
             until = here[1]
@@ -979,15 +1039,15 @@ def _positional(args, with_value=()):
     return found
 
 
-def _arguments(args, flags):
-    """The arguments that are surely not the value of an option: `flags` are those without one."""
+def _arguments(args, flags, with_value):
+    """The arguments that are not options, each with whether it is sure that no option takes it."""
     found, before = [], ""
     for arg in args:
         if arg == "--":
             before = ""
             continue
-        if not arg.startswith("-") and _takes_no_value(before, flags):
-            found.append(arg)
+        if not arg.startswith("-") and before not in with_value:
+            found.append((arg, _takes_no_value(before, flags)))
         before = arg
     return found
 
@@ -1108,10 +1168,20 @@ def _module_home(repo, folder, module):
 
 
 def _pytest(repo, folder, args):
-    for arg in _arguments(args, _PYTEST_FLAGS):
-        verdict, why = repo.find(folder, arg.partition("::")[0])
-        if verdict != OK:
-            return verdict, why
+    found = []
+    for arg, is_sure in _arguments(args, _PYTEST_FLAGS, _PYTEST_VALUES):
+        file = arg.partition("::")[0]
+        verdict, why = repo.find(folder, file)
+        if verdict == ERROR and not is_sure:
+            if "/" not in file and not file.endswith(".py"):
+                continue  # a word after an option that nobody knows is its value
+            verdict, why = (
+                UNKNOWN,
+                "its files could not be told from the value of an option",
+            )
+        found.append((verdict, why))
+    if found and _worst(found)[0] != OK:
+        return _worst(found)
     return _installed(repo, ["pytest"])
 
 
@@ -1264,6 +1334,7 @@ def _compose(repo, folder, args):
     action, args = "".join(args[start : start + 1]), args[start + 1 :]
     if action not in COMPOSE_WITH_SERVICES:
         return verdict, why
+    unsure = []
     used = [_join(folder, file) for file in files or COMPOSE_FILES]
     texts = [repo.text(file) for file in used if file in repo.files]
     known = set().union(*map(_services, texts))
@@ -1276,9 +1347,13 @@ def _compose(repo, folder, args):
     else:
         if action == "kill":
             args = ["--signal" if arg == "-s" else arg for arg in args]
+        if action == "rm":
+            args = ["-f" if arg == "-v" else arg for arg in args]
         if action == "logs":
             args = ["-f" if _COMPOSE_TTY.fullmatch(arg) else arg for arg in args]
-        services = _arguments(args, _COMPOSE_FLAGS)
+        found = _arguments(args, _COMPOSE_FLAGS, _COMPOSE_LIST_VALUES)
+        services = [name for name, is_sure in found if is_sure]
+        unsure = [name for name, is_sure in found if not is_sure and name not in known]
     for service in services:
         if service in known:
             continue
@@ -1287,6 +1362,8 @@ def _compose(repo, folder, args):
         ):
             return UNKNOWN, f"the service {service} could not be found"
         return ERROR, f"the service {service} does not exist"
+    if unsure:
+        return UNKNOWN, "its services could not be told from the value of an option"
     return OK, why
 
 
