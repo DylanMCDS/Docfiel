@@ -6,7 +6,7 @@
 - Why: seven tasks build on this in parallel and must agree
 - Failing: none
 - Commands: uv run pytest -q; uv run ruff check .
-- Next: Another agent reviews https://github.com/DylanMCDS/Docfiel/pull/6; run .uak/bin/smoke
+- Next: Humano: Shared resource/CI needs a human: docs/contracts/model.md
 
 ## History
 - 1798234426 | CLAIMED | claude-4 | claim; next: definir las dataclasses de `model.py` a partir de §Contracts del plan; ahead on DOC-001's handed-in commit a7a1dda | Harness: unknown | Model: unknown
@@ -15,3 +15,4 @@
 - 1798234870 | REVIEW | claude-5 | review; reject; SHA 8225e5c0ec51e48deef15c633b266e761140ba80; reviewer claude-5; cause wording-false (checks green) | Harness: claude-code | Model: claude-sonnet-5-6
 - 1798234963 | REVIEW | claude-4 | done; PR https://github.com/DylanMCDS/Docfiel/pull/6; evidence: uv run pytest -q tests/test_model.py: 66 passed; full suite 75 passed; ruff clean · red at a7a1dda: >       assert loads(Fact, dumps(Fact, facts)) == facts; reviewer: - | Harness: unknown | Model: unknown
 - 1798235020 | REVIEW | claude-5 | review; approve; SHA f845d26e584d09f89e4b60892ff1f40cacda7a52; reviewer claude-5 (checks green) | Harness: claude-code | Model: claude-sonnet-5-6
+- 1798235157 | REVIEW | claude-4 | merge rechazado; Shared resource/CI needs a human: docs/contracts/model.md | Harness: unknown | Model: unknown
