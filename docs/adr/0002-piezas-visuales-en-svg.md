@@ -1,5 +1,5 @@
 # ADR 0002 · Piezas visuales en SVG animado propio
-- Status: proposed · Date: 2026-12-25 · Decider: Dylan
+- Status: accepted · Date: 2026-12-25 · Decider: Dylan
 
 ## Context
 El README debe ser atractivo y propio de cada repo, verse bien en GitHub en tema claro y oscuro, y no romperse con el tiempo.

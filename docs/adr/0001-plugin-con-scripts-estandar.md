@@ -1,5 +1,5 @@
 # ADR 0001 · Plugin de Claude Code con scripts de Python sin dependencias
-- Status: proposed · Date: 2026-12-25 · Decider: Dylan
+- Status: accepted · Date: 2026-12-25 · Decider: Dylan
 
 ## Context
 Cada persona usa Docfiel desde su propio Claude Code. Instalarlo debe bastar para que funcione, y `check` debe correr en CI sin Claude Code.
