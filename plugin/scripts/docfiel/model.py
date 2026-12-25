@@ -30,6 +30,7 @@ LEVELS = ("exists", "executed", "unverifiable")
 
 _ENV_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 _SECTION_ID = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
+_WINDOWS_PATH = re.compile(r"\\|^[A-Za-z]:")
 _HASH = re.compile(r"[0-9a-f]{64}")
 
 
@@ -137,13 +138,18 @@ def dumps(cls, items):
 
 
 def loads(cls, text):
-    """Return the list of `cls` in a JSON document, or raise ContractError."""
+    """Return the list of `cls` in a JSON document, or raise ContractError.
+
+    The document may also hold the other lists of the contract; any other key is an error.
+    """
     key = _KEYS[cls]
     try:
         document = json.loads(text)
-    except json.JSONDecodeError as error:
+    except (ValueError, RecursionError) as error:  # also numbers too long and nesting too deep
         raise ContractError(f"{key}: invalid JSON: {error}") from error
     check_schema_version(document)
+    unknown = sorted(document.keys() - {"schema_version", *_KEYS.values()})
+    _require(not unknown, f"the document has unknown fields {unknown}")
     rows = document.get(key)
     _require(isinstance(rows, list), f"the document needs a list in {key!r}")
     items = [_read(cls, row, f"{key}[{index}]") for index, row in enumerate(rows)]
@@ -229,6 +235,7 @@ def _path(value):
     """Reject what could point outside the repository, or name one file in two ways."""
     _text("file", value)
     _require(
-        not any(part in ("", ".", "..") for part in value.split("/")),
+        not any(part in ("", ".", "..") for part in value.split("/"))
+        and not _WINDOWS_PATH.search(value),
         f"file must be a clean path relative to the repository, not {value!r}",
     )

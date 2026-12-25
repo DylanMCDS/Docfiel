@@ -203,3 +203,38 @@ def test_does_not_write_the_same_fact_twice():
 
     assert message is not None
     assert FACT.id in message
+
+
+def test_rejects_an_unknown_field_in_the_root():
+    message = error_of(lambda: loads(Fact, '{"schema_version": 1, "facts": [], "bogus": 1}'))
+
+    assert message is not None
+    assert "bogus" in message
+
+
+def test_a_document_can_hold_several_lists_of_the_contract():
+    both = json.loads(dumps(Fact, [FACT])) | json.loads(dumps(Finding, [FINDING]))
+
+    assert loads(Fact, json.dumps(both)) == [FACT]
+    assert loads(Finding, json.dumps(both)) == [FINDING]
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["[" * 100_000, '{"schema_version": ' + "1" * 5_000 + ', "facts": []}'],
+    ids=["too deep", "number too long"],
+)
+def test_a_hostile_document_raises_a_contract_error(text):
+    raised = None
+
+    try:
+        loads(Fact, text)
+    except (ValueError, RecursionError) as error:
+        raised = type(error)
+
+    assert raised is ContractError
+
+
+@pytest.mark.parametrize("file", ["C:/Windows/x", "c:x", "..\\..\\etc", "a\\b.py"])
+def test_rejects_windows_paths(file):
+    assert error_of(lambda: replace(FACT, file=file)) is not None

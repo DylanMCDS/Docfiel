@@ -18,10 +18,10 @@ assert loads(Fact, text) == facts
 | `Finding` | hallazgos | `findings` | `findings.json` |
 | `Section` | `.docfiel/manifest.json` | `sections` | `manifest.json` |
 
-Todo documento lleva `schema_version` en la raíz. Una versión desconocida o ausente se rechaza; `.docfiel/config.json` usa la misma regla con `check_schema_version`. También se rechazan los campos desconocidos o ausentes.
+Todo documento lleva `schema_version` en la raíz. Una versión desconocida o ausente se rechaza; `.docfiel/config.json` usa la misma regla con `check_schema_version`. Un documento puede llevar varias listas del contrato, por ejemplo `facts` y `findings`; cada `loads` lee la suya. Se rechaza cualquier otra clave en la raíz, y los campos desconocidos o ausentes en cada elemento.
 
 ## Reglas comunes
-- `file` es una ruta relativa a la raíz del repo, con `/`, sin `.`, `..` ni `//`. Esto no detecta enlaces simbólicos: quien lee o escribe el archivo resuelve la ruta.
+- `file` es una ruta relativa a la raíz del repo, con `/`, sin `.`, `..`, `//`, `\` ni letra de unidad. Esto no detecta enlaces simbólicos: quien lee o escribe el archivo resuelve la ruta.
 - `line` es un entero desde 1.
 
 ## Hecho
