@@ -207,13 +207,15 @@ Spec 001: `docs/specs/001-init/`. Las fases 3 y 4 (`batch`, PR automáticos, `up
 - **Estimate:** 6 h
 - **Rubric / Spec:** `docs/specs/001-init/spec.md`
 - **Depends on:** DOC-001, DOC-004, DOC-005, DOC-006, DOC-007, DOC-008, DOC-009, DOC-010, DOC-011, DOC-012
-- **Paths:** plugin/skills/init/, tests/test_init_flow.py
+- **Paths:** plugin/skills/init/, tests/test_init_flow.py, plugin/scripts/docfiel/verify.py, tests/test_verify.py, plugin/scripts/docfiel/sections.py, plugin/scripts/run.py
 - **Acceptance:**
   - pregunta el idioma, con inglés por defecto, y lo recuerda
   - corrige como máximo 3 veces y marca lo pendiente
   - termina en una rama local con commits y reporte, sin push
-- **Tests:** the_scripts_chain_from_scan_to_report, stops_correcting_after_three_attempts
-- **Verify:** `uv run pytest -q tests/test_init_flow.py && claude plugin validate ./plugin`
+  - `run.py verify` ejecuta todos los checks sobre los documentos y sale con 1 solo si hay errores
+  - `run.py sections` escribe las secciones y el manifiesto a partir de los hechos del escaneo
+- **Tests:** the_scripts_chain_from_scan_to_report, stops_correcting_after_three_attempts, verify_exits_1_only_with_errors, sections_are_written_with_their_facts
+- **Verify:** `uv run pytest -q tests/test_init_flow.py tests/test_verify.py && claude plugin validate ./plugin`
 - **Next step:** escribir el test que encadena los scripts sobre un repo de prueba
 
 ## DOC-014 · Errores sembrados que miden al verificador
