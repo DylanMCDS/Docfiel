@@ -1,0 +1,12 @@
+[
+  {"repo": "web-shop", "file": "README.md", "find": "`lib/payments.ts`", "put": "`lib/stripe.ts`", "why": "file with an invented name"},
+  {"repo": "web-shop", "file": "README.md", "find": "`scripts/seed.mjs`", "put": "`scripts/seed.ts`", "why": "right name with the wrong extension"},
+  {"repo": "web-shop", "file": "README.md", "find": "cp .env.example .env", "put": "cp .env.sample .env", "why": "template file with another name"},
+  {"repo": "web-shop", "file": "README.md", "find": "| `app/` |", "put": "| `src/app/` |", "why": "folder of the usual layout, not of this project"},
+  {"repo": "notes-cli", "file": "docs/usage.md", "find": "`src/notes/store.py`", "put": "`src/notes/editor.py`", "why": "file that does not exist"},
+  {"repo": "notes-cli", "file": "CONTRIBUTING.md", "find": "`tests/`", "put": "`test/integration/`", "why": "folder that does not exist"},
+  {"repo": "booking", "file": "README.md", "find": "`web/src/main.tsx`", "put": "`web/src/App.tsx`", "why": "file that most projects have, but not this one"},
+  {"repo": "booking", "file": "docs/architecture.md", "find": "`api/app/mail.py`", "put": "`api/app/services/mail.py`", "why": "right file in an invented folder"},
+  {"repo": "booking", "file": "docs/api.md", "find": "`api/app/main.py`", "put": "`api/app/routes.py`", "why": "file that does not exist"},
+  {"repo": "booking", "file": "docs/deployment.md", "find": "`api/requirements.txt`", "put": "`api/pyproject.toml`", "why": "manifest that the component does not have"}
+]

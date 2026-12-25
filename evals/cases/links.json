@@ -1,0 +1,12 @@
+[
+  {"repo": "web-shop", "file": "README.md", "find": "(docs/configuration.md)", "put": "(docs/config.md)", "why": "document that does not exist"},
+  {"repo": "web-shop", "file": "README.md", "find": "docs/deployment.md#build", "put": "docs/deployment.md#docker", "why": "section that another document does not have"},
+  {"repo": "web-shop", "file": "docs/configuration.md", "find": "(../lib/catalog.ts)", "put": "(lib/catalog.ts)", "why": "relative link from the wrong folder"},
+  {"repo": "web-shop", "file": "docs/deployment.md", "find": "../README.md#installation", "put": "../README.md#getting-started", "why": "section that does not exist"},
+  {"repo": "notes-cli", "file": "README.md", "find": "(CONTRIBUTING.md)", "put": "(docs/CONTRIBUTING.md)", "why": "document that is in another folder"},
+  {"repo": "notes-cli", "file": "README.md", "find": "docs/usage.md#options", "put": "docs/usage.md#flags", "why": "section that does not exist"},
+  {"repo": "notes-cli", "file": "README.md", "find": "[CONTRIBUTING.md](CONTRIBUTING.md)", "put": "the [license](LICENSE)", "why": "license file that does not exist"},
+  {"repo": "booking", "file": "docs/api.md", "find": "../README.md#instalación", "put": "../README.md#instalacion", "why": "section written without its accent"},
+  {"repo": "booking", "file": "docs/architecture.md", "find": "(../api/migrations/001_slots.sql)", "put": "(../api/migrations/001_init.sql)", "why": "migration that does not exist"},
+  {"repo": "booking", "file": "docs/deployment.md", "find": "(architecture.md)", "put": "(docs/architecture.md)", "why": "relative link from the wrong folder"}
+]
