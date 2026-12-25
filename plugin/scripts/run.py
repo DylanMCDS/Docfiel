@@ -15,6 +15,7 @@ MIN_PYTHON = (3, 11)
 COMMANDS = {
     "scan": "Collect the facts of the repository.",
     "verify": "Check the documents against the facts, without a model.",
+    "sections": "Record the generated sections, their facts and the language.",
     "workspace": "Prepare the clean worktree where the documents are written.",
     "report": "Summarize what was verified and what was not.",
 }
