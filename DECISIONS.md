@@ -9,3 +9,4 @@ Why: a reversible option after 15 min keeps work moving.
 - 1798234994 | DOC-004 | one JSON document with facts and findings; secret files and omissions are findings, check=secrets lists what DOC-010 must remove | Why: reuses the contract, no new format
 - 1798235033 | DOC-003 | Dylan picked D with the project's 3D model; final look awaits his approval | Why: auto-merge is on and the look feeds DOC-011
 - 1798235287 | DOC-003 | direction D with the blocky avatar | Why: Dylan's choice
+- 1798235545 | DOC-005 | what needs run time (computed prefixes, Django methods) is not_detected | Why: a guess would reach the docs as fact
