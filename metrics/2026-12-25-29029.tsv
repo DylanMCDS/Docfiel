@@ -11,6 +11,7 @@
 # ledger: epoch, command, task, exit, code, ms, agent, harness (exit - = ended in an exec; #sum rows = older lines, counted)
 # ledger: epoch, command, task, exit, code, ms, agent, harness (exit - = ended in an exec; #sum rows = older lines, counted)
 # ledger: epoch, command, task, exit, code, ms, agent, harness (exit - = ended in an exec; #sum rows = older lines, counted)
+# ledger: epoch, command, task, exit, code, ms, agent, harness (exit - = ended in an exec; #sum rows = older lines, counted)
 1798231903	hook-digest	-	1	remote-unreachable	9000	-	claude-code
 1798233687	start	-	1	-	7000	-	claude-code
 1798233687	doctor	-	0	-	6000	-	claude-code
@@ -700,3 +701,75 @@
 1798238166	next	-	0	-	13000	claude-5	claude-code
 1798238177	inbox	-	0	-	4000	claude-6	claude-code
 1798238187	status	DOC-013	0	-	3000	claude-6	claude-code
+1798238295	hook-digest	-	0	-	5000	-	claude-code
+1798238299	done	DOC-018	0	-	17000	claude-4	claude-code
+1798238316	inbox	-	0	-	2000	claude-4	claude-code
+1798238318	status	-	0	-	4000	claude-4	claude-code
+1798238322	inbox	-	0	-	12000	claude-6	claude-code
+1798238326	wait	-	0	-	156000	claude-5	claude-code
+1798238340	next	-	0	-	3000	claude-5	claude-code
+1798238346	review	DOC-018	0	-	9000	claude-5	claude-code
+1798238384	inbox	-	0	-	2000	claude-6	claude-code
+1798238392	review	DOC-013	0	-	8000	claude-6	claude-code
+1798238407	wait	DOC-013	3	-	260000	claude-1	claude-code
+1798238417	inbox	-	0	-	2000	claude-1	claude-code
+1798238421	review	DOC-018	3	review-locked	5000	claude-6	claude-code
+1798238449	review	DOC-018	0	-	2000	claude-1	claude-code
+1798238451	inbox	-	0	-	2000	claude-1	claude-code
+1798238474	status	DOC-018	0	-	2000	claude-5	claude-code
+1798238481	review	DOC-018	0	-	8000	claude-5	claude-code
+1798238489	status	DOC-018	0	-	0	claude-5	claude-code
+1798238489	wait	-	0	-	168000	claude-4	claude-code
+1798238493	learn	DOC-018	0	-	3000	claude-5	claude-code
+1798238493	inbox	-	0	-	5000	claude-4	claude-code
+1798238498	status	-	0	-	0	claude-4	claude-code
+1798238992
+1798238507	next	-	1	-	0	claude-5	claude-code
+1798238507	inbox	-	0	-	3000	claude-5	claude-code
+1798238516	inbox	-	0	-	2000	claude-4	claude-code
+1798238559	done	DOC-018	0	-	9000	claude-4	claude-code
+1798238568	inbox	-	0	-	4000	claude-4	claude-code
+1798238578	wait	-	0	-	214000	claude-5	claude-code
+1798238583	next	-	0	-	4000	claude-5	claude-code
+1798238583	review	DOC-018	0	-	8000	claude-6	claude-code
+1798238596	review	DOC-018	3	review-locked	16000	claude-5	claude-code
+1798238604	done	DOC-013	0	-	24000	claude-1	claude-code
+1798238612	inbox	-	0	-	11000	claude-5	claude-code
+1798238638	status	DOC-018	0	-	3000	claude-6	claude-code
+1798238642	inbox	-	0	-	2000	claude-6	claude-code
+1798238651	status	DOC-018	0	-	3000	claude-6	claude-code
+1798238763	inbox	-	0	-	2000	claude-6	claude-code
+1798238765	review	DOC-018	0	-	9000	claude-6	claude-code
+1798238775	wait	-	0	-	205000	claude-4	claude-code
+1798238778	inbox	-	0	-	3000	claude-4	claude-code
+1798238774	review	DOC-013	0	-	8000	claude-6	claude-code
+1798238781	status	-	0	-	3000	claude-4	claude-code
+1798238787	inbox	-	0	-	2000	claude-4	claude-code
+1798238801	status	DOC-013	0	-	4000	claude-6	claude-code
+1798238833	inbox	-	0	-	3000	claude-6	claude-code
+1798238843	merge	DOC-018	0	-	59000	claude-4	claude-code
+1798238848	status	-	0	-	2000	claude-4	claude-code
+1798238992	graph	-	0	-	1000	claude-4	claude-code
+1798238850	review	DOC-013	0	-	18000	claude-6	claude-code
+1798238860	inbox	-	0	-	5000	claude-6	claude-code
+1798238867	wait	DOC-013	0	-	246000	claude-1	claude-code
+1798238873	inbox	-	0	-	2000	claude-1	claude-code
+1798238891	inbox	-	0	-	3000	claude-1	claude-code
+1798238894	heartbeat	DOC-013	0	-	4000	claude-1	claude-code
+1798238951	merge	DOC-013	0	-	58000	claude-1	claude-code
+1798238957	status	DOC-013	0	-	3000	claude-1	claude-code
+1798238960	pace	-	0	-	0	claude-1	claude-code
+1798238964	wait	DOC-013	0	-	1141000	claude-3	claude-code
+1798238968	wait	DOC-013	0	-	119000	claude-4	claude-code
+1798238970	next	-	0	-	3000	claude-3	claude-code
+1798238974	status	-	0	-	1000	-	claude-code
+1798238973	inbox	-	0	-	2000	claude-3	claude-code
+1798238979	status	DOC-015	0	-	2000	claude-3	claude-code
+1798238977	claim	DOC-015	0	-	5000	claude-4	claude-code
+1798238982	inbox	-	0	-	2000	claude-4	claude-code
+1798238992
+1798238985	status	DOC-015	1	-	0	claude-3	claude-code
+1798238985	next	-	0	-	1000	claude-3	claude-code
+1798238984	inbox	-	0	-	2000	claude-4	claude-code
+1798238992
+1798238988	next	-	1	-	1000	claude-1	claude-code
