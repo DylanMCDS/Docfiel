@@ -4,6 +4,7 @@ Uso: python3 build.py CARPETA_CON_LOS_TTF
 Los TTF (Big Shoulders Display y Manrope, OFL 1.1) salen de worker/usports/assets de USports.
 Necesita fontTools, solo para convertir el texto en trazos; los SVG no dependen de nada.
 """
+import itertools
 import json
 import math
 import random
@@ -21,13 +22,13 @@ W, H = 1200, 560
 
 THEMES = {
     # Tokens de web/src/app/globals.css: la cancha de noche.
-    "dark": dict(bg="#0B0D10", surface="#15181D", line="#262B33", court="#FFD7A8", text="#F4F1EA", text2="#B4B9C0",
-                 accent="#FF5A1F", seam="#0B0D10", glow="#FFD7A8", jersey="#F4F1EA", jersey2="#C9C4BA", shorts="#39414D",
-                 number="#0B0D10", dim="#2B313A"),
+    "dark": {"bg": "#0B0D10", "surface": "#15181D", "line": "#262B33", "court": "#FFD7A8", "text": "#F4F1EA", "text2": "#B4B9C0",
+                 "accent": "#FF5A1F", "seam": "#0B0D10", "glow": "#FFD7A8", "jersey": "#F4F1EA", "jersey2": "#C9C4BA", "shorts": "#39414D",
+                 "number": "#0B0D10", "dim": "#2B313A"},
     # USports no tiene tema claro: la misma cancha de día, concreto y pintura blanca.
-    "light": dict(bg="#DFE5EA", surface="#CDD5DC", line="#B9C3CC", court="#FFFFFF", text="#0B0D10", text2="#39414D",
-                  accent="#FF5A1F", seam="#0B0D10", glow="#FFFFFF", jersey="#15181D", jersey2="#39414D", shorts="#5C6570",
-                  number="#F4F1EA", dim="#BCC6CF"),
+    "light": {"bg": "#DFE5EA", "surface": "#CDD5DC", "line": "#B9C3CC", "court": "#FFFFFF", "text": "#0B0D10", "text2": "#39414D",
+                  "accent": "#FF5A1F", "seam": "#0B0D10", "glow": "#FFFFFF", "jersey": "#15181D", "jersey2": "#39414D", "shorts": "#5C6570",
+                  "number": "#F4F1EA", "dim": "#BCC6CF"},
 }
 
 
@@ -72,8 +73,8 @@ def ball(r, t):
 
 def foco(t, dark, big, body):
     """El revelado del check-in: puntos de pose -> escaneo -> avatar que bota el balón."""
-    J = dict(head=(900, 116), neck=(900, 168), ls=(848, 194), rs=(952, 194), le=(806, 262), lh=(826, 326), re=(1000, 252),
-             rh=(1032, 312), lp=(872, 318), rp=(928, 318), lk=(838, 402), rk=(958, 398), la=(850, 490), ra=(964, 490))
+    J = {"head": (900, 116), "neck": (900, 168), "ls": (848, 194), "rs": (952, 194), "le": (806, 262), "lh": (826, 326), "re": (1000, 252),
+             "rh": (1032, 312), "lp": (872, 318), "rp": (928, 318), "lk": (838, 402), "rk": (958, 398), "la": (850, 490), "ra": (964, 490)}
     seg = lambda *n: "M" + "L".join(f"{J[a][0]} {J[a][1]}" for a in n)
     skin, skin2 = "#A8643C", "#C98352"
     limb = lambda d, w: (f'<path d="{d}" stroke="{skin}" stroke-width="{w}"/>'
@@ -151,7 +152,7 @@ def fichaje(t, dark, big, body):
     order = [*range(n), *range(n - 2, 0, -1)]
     steps, dur = cycles * len(order), av["period"] * cycles
     shown = [order[i % len(order)] if i >= start * len(order) else 0 for i in range(steps)]
-    figure, css_f = "", ""
+    figure, css_f, hidden = "", "", ' visibility="hidden"'
     for f, layers in enumerate(av["frames"]):
         stops, last = "", None
         for i, v in enumerate(shown):
@@ -161,7 +162,7 @@ def fichaje(t, dark, big, body):
         css_f += f".f{f}{{animation:f{f} {dur:.2f}s step-end infinite}}@keyframes f{f}{{{stops}100%{{visibility:{'visible' if shown[0] == f else 'hidden'}}}}}"
         # El trazo del mismo color cierra las rendijas entre zonas.
         paths = "".join(f'<path fill="{col}" stroke="{col}" d="{d}"/>' for col, d in layers)
-        figure += f'<g class="f{f}"{"" if f == 0 else " visibility=\"hidden\""}>{paths}</g>'
+        figure += f'<g class="f{f}"{hidden if f else ""}>{paths}</g>'
     place = f'transform="translate({ax:.1f} {ay}) scale({k / 10})"'
     ring = f'<ellipse cx="900" cy="506" rx="246" ry="36" fill="none" stroke="{t["court"]}" stroke-width="6"/>'
     if dark:
@@ -216,7 +217,7 @@ def rastro(t, dark, big, body):
             fine.append(tuple(.5 * (2 * b[k] + (c[k] - a[k]) * u + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * u * u + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * u ** 3) for k in (0, 1)))
     fine.append(pts[-1])
     acc = [0]
-    for a, b in zip(fine, fine[1:]):
+    for a, b in itertools.pairwise(fine):
         acc.append(acc[-1] + math.dist(a, b))
     at = lambda f: fine[min(range(len(fine)), key=lambda i: abs(acc[i] - f * acc[-1]))]
     N, T0, T1 = 48, 6, 62  # % del ciclo en que corre

@@ -30,7 +30,7 @@ sample = np.concatenate([lab[m][::23] for lab, m in zip(labs, masks)]).astype(np
 cv2.setRNGSeed(1)
 _, _, cent = cv2.kmeans(sample, COLORS, None, (3, 60, .3), 4, cv2.KMEANS_PP_CENTERS)
 rgb = cv2.cvtColor(cent.round().astype(np.uint8)[None], cv2.COLOR_LAB2RGB)[0]
-hexes = ["#%02x%02x%02x" % tuple(int(v) for v in c) for c in rgb]
+hexes = ["#{:02x}{:02x}{:02x}".format(*tuple(int(v) for v in c)) for c in rgb]
 
 
 def outline(mask, eps, area):
@@ -63,8 +63,8 @@ for lab, m in zip(labs, masks):
     layers = [[hexes[ids[0]], outline(m, 1.4, 60)]] + [[hexes[i], outline(lbl == i, 1.4, 22)] for i in ids[1:]]
     frames.append([l for l in layers if l[1]])
 small = cv2.resize(masks[0].astype(np.uint8) * 255, (420, 560), interpolation=cv2.INTER_AREA)
-data = dict(character=who, width=420, height=560, period=PERIOD, frames=frames, silhouette=outline(masks[0], 3, 200),
-            mask=["".join("1" if v > 127 else "0" for v in row[::4]) for row in small[::4]])
+data = {"character": who, "width": 420, "height": 560, "period": PERIOD, "frames": frames, "silhouette": outline(masks[0], 3, 200),
+            "mask": ["".join("1" if v > 127 else "0" for v in row[::4]) for row in small[::4]]}
 f = Path(__file__).parent / "avatar.json"
 f.write_text(json.dumps(data, separators=(",", ":")))
 ys, xs = np.where(small > 127)
