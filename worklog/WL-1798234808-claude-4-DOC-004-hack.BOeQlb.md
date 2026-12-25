@@ -10,3 +10,4 @@
 
 ## History
 - 1798234808 | CLAIMED | claude-4 | claim; next: crear un repo de prueba con `.uak/` y un secreto falso; ahead on DOC-002's handed-in commit 8225e5c | Harness: unknown | Model: unknown
+- 1798234963 | CLAIMED | claude-4 | ahead: DOC-002 handed in again at f845d26 after a reject; DOC-004 stands on 8225e5c: to take in

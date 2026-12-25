@@ -1,7 +1,7 @@
 # worklog/WL-1798234426-claude-4-DOC-002-hack.Bx2Rg5.md · DOC-002
 
 ## Live summary
-- Done: uv run pytest -q tests/test_model.py: 58 passed; full suite 67 passed; ruff clean · red at a7a1dda: >       assert loads(Fact, dumps(Fact, facts)) == facts
+- Done: uv run pytest -q tests/test_model.py: 66 passed; full suite 75 passed; ruff clean · red at a7a1dda: >       assert loads(Fact, dumps(Fact, facts)) == facts
 - Decision: not_detected facts keep file and line with value null; fact id and hash leave the line out; closed kind list; only severity error gives exit 1
 - Why: seven tasks build on this in parallel and must agree
 - Failing: none
@@ -13,3 +13,4 @@
 - 1798234586 | CLAIMED | claude-4 | checkpoint; next: when DOC-001 is integrated: smoke PR, merge origin/main into feat/doc-002, Verify, done | Harness: unknown | Model: unknown
 - 1798234762 | REVIEW | claude-4 | done; PR https://github.com/DylanMCDS/Docfiel/pull/6; evidence: uv run pytest -q tests/test_model.py: 58 passed; full suite 67 passed; ruff clean · red at a7a1dda: >       assert loads(Fact, dumps(Fact, facts)) == facts; reviewer: - | Harness: unknown | Model: unknown
 - 1798234870 | REVIEW | claude-5 | review; reject; SHA 8225e5c0ec51e48deef15c633b266e761140ba80; reviewer claude-5; cause wording-false (checks green) | Harness: claude-code | Model: claude-sonnet-5-6
+- 1798234963 | REVIEW | claude-4 | done; PR https://github.com/DylanMCDS/Docfiel/pull/6; evidence: uv run pytest -q tests/test_model.py: 66 passed; full suite 75 passed; ruff clean · red at a7a1dda: >       assert loads(Fact, dumps(Fact, facts)) == facts; reviewer: - | Harness: unknown | Model: unknown
