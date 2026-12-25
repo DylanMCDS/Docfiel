@@ -108,6 +108,7 @@ The text must make sense with every image removed. Diagrams in the README are SV
 2. Keep what is valid and handwritten, in its author's words, outside the markers. Do not restyle it.
 3. Do not generate a section that repeats a valid handwritten one.
 4. **Fix handwritten text only when the verifier proves that a command, path or variable does not exist:** a finding with level `exists` and severity `error`.
+   - Confirm the finding first: read the file that should define it, and check that the verifier did not misread the line, for example an option or its argument taken for a file or a script. If any reading makes the text correct, do not change it: list it in the report as a doubtful finding.
    - Change only that command, path or variable and keep the words around it. Use the replacement that a fact supports. If none does, remove the mention, and leave a pending note if the reader needs it.
    - Put these fixes in a commit of their own, apart from the generated sections, so they can be reverted alone.
    - List each one in the report: file and line, the original text, the new text and the finding.
