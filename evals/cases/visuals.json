@@ -1,0 +1,12 @@
+[
+  {"repo": "web-shop", "file": "README.md", "find": "srcset=\"docs/images/cover-dark.svg\"", "put": "srcset=\"docs/images/cover-night.svg\"", "why": "image that does not exist"},
+  {"repo": "web-shop", "file": "README.md", "find": "  <source media=\"(prefers-color-scheme: dark)\" srcset=\"docs/images/cover-dark.svg\">\n", "put": "", "why": "no version for the dark theme"},
+  {"repo": "web-shop", "file": "README.md", "find": " alt=\"Web shop: a parcel slides along a shelf into its gap\"", "put": "", "why": "no alternative text"},
+  {"repo": "web-shop", "file": "docs/images/cover-dark.svg", "find": "</svg>", "put": "<script>alert(1)</script></svg>", "why": "script"},
+  {"repo": "web-shop", "file": "docs/images/cover-dark.svg", "find": "<rect class=\"parcel\"", "put": "<rect onload=\"alert(1)\" class=\"parcel\"", "why": "event attribute"},
+  {"repo": "web-shop", "file": "docs/images/cover-dark.svg", "find": "@media (prefers-reduced-motion:no-preference){", "put": "@media all{", "why": "animation that ignores reduced motion"},
+  {"repo": "web-shop", "file": "docs/images/cover-dark.svg", "find": "</svg>", "put": "<circle r=\"9\"><animate attributeName=\"r\" to=\"20\" dur=\"1s\"/></circle></svg>", "why": "animation that reduced motion cannot stop"},
+  {"repo": "web-shop", "file": "docs/images/cover-light.svg", "find": "</svg>", "put": "<image href=\"https://example.com/logo.png\" width=\"10\" height=\"10\"/></svg>", "why": "remote image"},
+  {"repo": "web-shop", "file": "docs/images/cover-light.svg", "find": "<style>", "put": "<style>@import url(\"https://fonts.example.com/inter.css\");", "why": "remote font"},
+  {"repo": "web-shop", "file": "docs/images/cover-light.svg", "find": "</text>", "put": "", "why": "broken XML"}
+]

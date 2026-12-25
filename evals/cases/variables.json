@@ -1,0 +1,10 @@
+[
+  {"repo": "web-shop", "file": "README.md", "find": "Set `DATABASE_URL`", "put": "Set `POSTGRES_URL`", "why": "variable with another name"},
+  {"repo": "web-shop", "file": "docs/configuration.md", "find": "| `STRIPE_SECRET_KEY` |", "put": "| `STRIPE_API_KEY` |", "why": "variable that the service uses elsewhere, not here"},
+  {"repo": "web-shop", "file": "docs/configuration.md", "find": "| `NEXT_PUBLIC_SITE_URL` |", "put": "| `NEXT_PUBLIC_BASE_URL` |", "why": "variable with another name"},
+  {"repo": "notes-cli", "file": "README.md", "find": "folder of `NOTES_DIR`", "put": "folder of `NOTES_HOME`", "why": "variable with another name"},
+  {"repo": "notes-cli", "file": "docs/usage.md", "find": "comes from `NOTES_EDITOR`", "put": "comes from `NOTES_DEFAULT_EDITOR`", "why": "variable that does not exist"},
+  {"repo": "notes-cli", "file": "docs/usage.md", "find": "NOTES_DIR=~/notes bash", "put": "NOTES_PATH=~/notes bash", "why": "variable set before a command"},
+  {"repo": "booking", "file": "docs/architecture.md", "find": "`VITE_API_URL`", "put": "`VITE_BACKEND_URL`", "why": "variable with another name"},
+  {"repo": "booking", "file": "docs/deployment.md", "find": "| `MAIL_SENDER` |", "put": "| `SMTP_HOST` |", "why": "variable that mail services usually need, but not this one"}
+]

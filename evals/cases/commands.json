@@ -1,0 +1,21 @@
+[
+  {"repo": "web-shop", "file": "README.md", "find": "npm run dev\n", "put": "npm run serve\n", "why": "script that does not exist"},
+  {"repo": "web-shop", "file": "README.md", "find": "npm run db:seed", "put": "npm run db:migrate", "why": "script with an invented second part"},
+  {"repo": "web-shop", "file": "README.md", "find": "Run `npm test`", "put": "Run `npm run test:unit`", "why": "script in the middle of a sentence"},
+  {"repo": "web-shop", "file": "README.md", "find": "docker compose up -d db", "put": "docker compose up -d redis", "why": "service that does not exist"},
+  {"repo": "web-shop", "file": "docs/deployment.md", "find": "npm run build", "put": "npm run deploy", "why": "script that the project never had"},
+  {"repo": "web-shop", "file": "docs/deployment.md", "find": "npm start", "put": "npm run preview", "why": "script of another framework"},
+  {"repo": "web-shop", "file": "docs/deployment.md", "find": "docker compose logs db", "put": "docker compose logs web", "why": "service that does not exist"},
+  {"repo": "notes-cli", "file": "README.md", "find": "make lint", "put": "make format", "why": "make target that does not exist"},
+  {"repo": "notes-cli", "file": "README.md", "find": "make test", "put": "make check", "why": "make target that does not exist"},
+  {"repo": "notes-cli", "file": "docs/usage.md", "find": "python -m notes", "put": "python -m notes.server", "why": "module that does not exist"},
+  {"repo": "notes-cli", "file": "docs/usage.md", "find": "bash scripts/backup.sh", "put": "bash scripts/restore.sh", "why": "shell script that does not exist"},
+  {"repo": "notes-cli", "file": "CONTRIBUTING.md", "find": "uv run pytest tests/test_cli.py", "put": "uv run pytest tests/test_store.py", "why": "test file that does not exist"},
+  {"repo": "booking", "file": "README.md", "find": "uvicorn app.main:app", "put": "uvicorn app.server:app", "why": "server module that does not exist"},
+  {"repo": "booking", "file": "README.md", "find": "-r requirements.txt", "put": "-r requirements-dev.txt", "why": "requirements file that does not exist"},
+  {"repo": "booking", "file": "README.md", "find": "cd web\n", "put": "cd frontend\n", "why": "folder that does not exist"},
+  {"repo": "booking", "file": "README.md", "find": "pnpm dev", "put": "pnpm start", "why": "script that does not exist"},
+  {"repo": "booking", "file": "docs/deployment.md", "find": "docker compose build web", "put": "docker compose build frontend", "why": "service that does not exist"},
+  {"repo": "booking", "file": "docs/deployment.md", "find": "docker build -t booking-api ./api", "put": "docker build -t booking-api ./server", "why": "build folder that does not exist"},
+  {"repo": "booking", "file": "docs/deployment.md", "find": "pnpm --dir web build", "put": "pnpm --dir web export", "why": "script that the package of another folder does not have"}
+]
