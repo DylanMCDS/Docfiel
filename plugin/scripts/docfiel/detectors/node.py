@@ -9,6 +9,7 @@ and `[...slug]` becomes `{...slug}`. A handler that takes every method is `ANY`.
 
 import json
 import re
+from bisect import bisect_right
 from dataclasses import dataclass, field
 from pathlib import PurePosixPath
 
@@ -34,7 +35,7 @@ VITE_BUILT_IN = {"MODE", "BASE_URL", "PROD", "DEV", "SSR"}
 
 def detect(root, files):
     root = root.resolve()
-    paths = [PurePosixPath(file.as_posix()) for file in files]
+    paths = [path for file in files if _usable(path := PurePosixPath(file.as_posix()))]
     sources = {}
     for path in paths:
         if path.suffix in TYPESCRIPT + JAVASCRIPT + COMPONENTS and not _generated(path):
@@ -58,6 +59,11 @@ def detect(root, files):
     facts += _next_routes(packages, paths, sources)
     facts += _express_routes(sources)
     return _first_of_each(facts)
+
+
+def _usable(path):
+    """Leave out installed packages and the names that the contract does not accept."""
+    return "node_modules" not in path.parts and not re.search(r"\\|^[A-Za-z]:", str(path))
 
 
 def _generated(path):
@@ -210,7 +216,8 @@ def _package_managers(packages, paths):
 _TOKENS = re.compile(
     r"""(?P<string>"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*')"""
     r"""|(?P<template>`(?:[^`\\]|\\.)*`)"""
-    r"""|(?P<comment>(?<!:)//[^\n]*|/\*.*?\*/)""",
+    r"""|(?P<comment>(?<!:)//[^\n]*|/\*.*?(?:\*/|\Z))"""
+    r"""|(?P<regex>(?<=[=(,:\[!&|?{};])\s*/(?![/*])(?:[^/\\\n\[]|\\.|\[(?:[^\]\\\n]|\\.){0,200}\]){1,500}/)""",
     re.DOTALL,
 )
 _LITERAL = re.compile(r"""\s*(?:"([^"\\\n]*)"|'([^'\\\n]*)'|`([^`\\$]*)`)(?!\s*[+.])""")
@@ -231,11 +238,13 @@ class Source:
         self.path = path
         self.text = _TOKENS.sub(lambda m: _blank(m[0]) if m["comment"] else m[0], raw)
         self.code = _TOKENS.sub(self._hide, raw)
+        self._bindings = {}
+        self._read_brackets()
 
     @staticmethod
     def _hide(match):
         token = match[0]
-        if match["comment"]:
+        if match["comment"] or match["regex"]:
             return _blank(token)
         if match["string"]:
             return token[0] + _blank(token[1:-1]) + token[-1]
@@ -250,14 +259,110 @@ class Source:
         match = _LITERAL.match(self.text, position)
         return next(group for group in match.groups() if group is not None) if match else None
 
-    def closing(self, position):
-        """Position after the parenthesis that closes the one before `position`."""
-        depth = 1
-        for match in re.compile(r"[()]").finditer(self.code, position):
-            depth += 1 if match[0] == "(" else -1
-            if depth == 0:
-                return match.end()
-        return len(self.code)
+    # Scopes. A name belongs to its closest declaration, so two functions can use the same one.
+
+    def _read_brackets(self):
+        self.close, self.parent = {}, {}  # by the position of the opening bracket
+        self._changes, self._owners = [], []  # which bracket is open from each position on
+        stack = []
+        for match in re.finditer(r"[(){}\[\]]", self.code):
+            if match[0] in "([{":
+                self.parent[match.start()] = stack[-1] if stack else None
+                stack.append(match.start())
+            elif stack:
+                self.close[stack.pop()] = match.start()
+            self._changes.append(match.end())
+            self._owners.append(stack[-1] if stack else None)
+
+    def enclosing(self, position):
+        """Position of the closest bracket that is open at `position`, or None."""
+        index = bisect_right(self._changes, position) - 1
+        return self._owners[index] if index >= 0 else None
+
+    def after(self, bracket):
+        return self.close.get(bracket, len(self.code)) + 1
+
+    def _before(self, position):
+        return self.code[max(0, position - 200) : position].rstrip()
+
+    def _block(self, position):
+        """The block that contains `position`, as (start, end)."""
+        bracket = self.enclosing(position)
+        while bracket is not None and self.code[bracket] != "{":
+            bracket = self.parent[bracket]
+        return (0, len(self.code)) if bracket is None else (bracket, self.after(bracket))
+
+    def _body_end(self, position):
+        """Where the function whose parameters end at `position` ends, or None if it is not one."""
+        code, end = self.code, len(self.code)
+        typed = re.compile(r"\s*:").match(code, position) is not None
+        while position < end:
+            char = code[position]
+            if code.startswith("=>", position):
+                position += 2
+                body = re.compile(r"\s*\{").match(code, position)
+                return self.after(body.end() - 1) if body else self._expression_end(position)
+            if char == "{" and not (typed and self._before(position)[-1:] in ":|&<,"):
+                return self.after(position)
+            if char in "([{":
+                if not typed:
+                    return None
+                position = self.after(position)
+            elif char.isspace() or (typed and char not in ";)]}"):
+                position += 1
+            else:
+                return None
+        return None
+
+    def _expression_end(self, position):
+        while position < len(self.code) and self.code[position] not in ";,)]}":
+            opens = self.code[position] in "([{"
+            position = self.after(position) if opens else position + 1
+        return position
+
+    def bindings(self, name):
+        """Each declaration of `name` as (start, end, position); it holds from start to end."""
+        if name not in self._bindings:
+            found = []
+            for match in re.finditer(rf"(?<![\w$]){re.escape(name)}(?![\w$])", self.code):
+                scope = self._scope(match.start(), match.end())
+                if scope:
+                    found.append((*scope, match.start()))
+            self._bindings[name] = found
+        return self._bindings[name]
+
+    def _scope(self, start, end):
+        """Where the name at `start` holds, or None when it is a use and not a declaration."""
+        before = self._before(start)
+        if before.endswith("..."):
+            before = before[:-3].rstrip()
+        elif before.endswith("."):
+            return None
+        if re.search(r"\b(?:const|let|var|function|class)$", before):
+            return self._block(start)
+        if re.compile(r"\s*=>").match(self.code, end) and not before.endswith(":"):
+            return start, self._body_end(end)
+        if not re.search(r"[(,{\[:]$|\b(?:private|public|protected|readonly)$", before):
+            return None
+        bracket = self.enclosing(start)
+        if before.endswith(":") and (bracket is None or self.code[bracket] != "{"):
+            return None  # a type
+        while bracket is not None and self.code[bracket] != "(":  # a pattern: { a: [name] }
+            before = self._before(bracket)
+            if re.search(r"\b(?:const|let|var)$", before):
+                return self._block(bracket)
+            if not re.search(r"[(,{\[:]$", before):
+                return None
+            bracket = self.parent[bracket]
+        if bracket is None or re.search(r"\b(?:if|for|while|switch|with)$", self._before(bracket)):
+            return None
+        body = self._body_end(self.after(bracket))
+        return (bracket, body) if body else None
+
+    def owner(self, name, position):
+        """Position of the declaration that `name` refers to at `position`, or None."""
+        scopes = [b for b in self.bindings(name) if b[0] <= position < b[1]]
+        return min(scopes, key=lambda b: b[1] - b[0])[2] if scopes else None
 
     def fact(self, kind, value, position):
         confidence = "not_detected" if value is None else "detected"
@@ -272,8 +377,12 @@ _ENV_READ = re.compile(
 )
 # "env = process.env", with or without a type, and "env: NodeJS.ProcessEnv".
 _ENV_ALIAS = re.compile(
-    rf"\b(\w+)\s*(?::(?:[^=;(){{}},<>\n]|<[^=;(){{}}<>]*>)+)?=\s*({_ENV_OBJECT})(?!\s*\??[.\[])"
+    rf"\b(\w+)\s*(?::(?:[^=;(){{}},<>\n]|<[^=;(){{}}<>]{{0,200}}>){{1,200}})?=\s*({_ENV_OBJECT})(?!\s*\??[.\[])"
     r"|\b(\w+)\s*\??:\s*NodeJS\.ProcessEnv\b"
+)
+
+_ENV_UNPACK = re.compile(
+    rf"\{{([^{{}}]*)\}}\s*=\s*({_ENV_OBJECT}|(?<![\w$.])\w+)(?!\s*\??[.\[(\w])"
 )
 
 
@@ -289,33 +398,45 @@ def _env_vars(source):
     for match in _ENV_READ.finditer(code):
         name = source.literal(match.end()) if match[2] else match[1]
         add(name, match.start(), match[0].startswith("import"))
-    # Each name that holds the environment, and whether it is the one of Vite.
-    aliases = {
-        match[1] or match[3]: (match[2] or "").startswith("import")
-        for match in _ENV_ALIAS.finditer(code)
-    }
-    owners = "|".join([_ENV_OBJECT, *(rf"\b{alias}\b" for alias in sorted(aliases))])
-    for match in re.finditer(rf"\{{([^{{}}]*)\}}\s*=\s*({owners})(?!\s*\??[.\[])", code):
-        vite = aliases.get(match[2], match[2].startswith("import"))
-        for item in re.finditer(rf"(?:^|,)\s*({_ENV_NAME})", match[1]):
-            add(item[1], match.start(1) + item.start(1), vite)
-    for alias, vite in aliases.items():
-        # Upper case only: the name may also belong to another object in the same file.
-        for match in re.finditer(rf"(?<![\w$.]){alias}\??\.([A-Z_][A-Z0-9_]*)\b", code):
-            add(match[1], match.start(), vite)
+    # Each declaration that holds the environment, and whether it is the one of Vite.
+    aliases = {}
+    for match in _ENV_ALIAS.finditer(code):
+        name, position = (match[1], match.start(1)) if match[1] else (match[3], match.start(3))
+        if source.owner(name, position) == position:
+            aliases[name, position] = (match[2] or "").startswith("import")
+    for match in _ENV_UNPACK.finditer(code):
+        key = (match[2], source.owner(match[2], match.start(2)))
+        if key in aliases or re.match(_ENV_OBJECT, match[2]):
+            vite = aliases.get(key, match[2].startswith("import"))
+            for item in re.finditer(rf"(?:^|,)\s*({_ENV_NAME})", match[1]):
+                add(item[1], match.start(1) + item.start(1), vite)
+    for name in sorted({name for name, _ in aliases}):
+        # With another value assigned later, what the name holds is not known.
+        changed = {
+            source.owner(name, match.start())
+            for match in re.finditer(rf"(?<![\w$.]){name}\s*=(?![=>])", code)
+            if source.owner(name, match.start()) != match.start()
+        }
+        # Upper case only: an environment object also has methods.
+        for match in re.finditer(rf"(?<![\w$.]){name}\??\.([A-Z_][A-Z0-9_]*)\b", code):
+            owner = source.owner(name, match.start())
+            # Inside a function that receives it, the same name may hold something else.
+            sure = (name, owner) in aliases and owner not in changed
+            add(match[1] if sure else None, match.start(), aliases.get((name, owner), False))
     return facts
 
 
 # Next.js
 
-_EXPORT_DEFAULT = re.compile(r"\bexport\s+default\b|\bexport\s*\{[^}]*\bdefault\b[^}]*\}")
+_EXPORT_DEFAULT = re.compile(r"\bexport\s+default\b|\bexport\s*\{[^{}]*\bdefault\b[^{}]*\}")
 _EXPORT_NAME = re.compile(r"\bexport\s+(?:async\s+)?(?:function\s*\*?|const|let|var)\s+(\w+)")
-_EXPORT_LIST = re.compile(r"\bexport\s+(?:(?:const|let|var)\s+)?\{([^}]*)\}")
+_EXPORT_LIST = re.compile(r"\bexport\s+(?:(?:const|let|var)\s+)?\{([^{}]*)\}")
 
 
 def _next_routes(packages, paths, sources):
     roots = {folder for folder, package in packages.items() if package.uses("next")}
     roots |= {path.parent for path in paths if re.fullmatch(r"next\.config\.\w+", path.name)}
+    bases = {root: _base_path(root, sources) for root in roots}
     facts = []
     for path, source in sources.items():
         root = _nearest(roots, path)
@@ -324,13 +445,26 @@ def _next_routes(packages, paths, sources):
         parts = path.relative_to(root).parts
         parts = parts[1:] if parts[0] == "src" else parts
         if parts[0] == "app":
-            facts += _app_route(source, parts[1:-1], path.stem)
+            facts += _app_route(source, parts[1:-1], path.stem, bases[root])
         elif parts[0] == "pages":
-            facts += _pages_route(source, parts[1:-1], path.stem)
+            facts += _pages_route(source, parts[1:-1], path.stem, bases[root])
     return facts
 
 
-def _app_route(source, folders, stem):
+def _base_path(root, sources):
+    """The prefix of every route in the configuration of Next.js, or None if it is not known."""
+    for path, source in sources.items():
+        if path.parent == root and path.name.startswith("next.config."):
+            if re.search(r"\bpageExtensions\b", source.code):
+                return None  # other files are the pages
+            uses = list(re.finditer(r"\bbasePath\b", source.code))
+            if uses:
+                value = re.compile(r"\s*:").match(source.code, uses[0].end())
+                return source.literal(value.end()) if value and len(uses) == 1 else None
+    return ""
+
+
+def _app_route(source, folders, stem, base):
     if stem not in ("page", "route"):
         return []
     # "_x" is private and "(.)x" shows another route in place: neither is a route.
@@ -339,29 +473,37 @@ def _app_route(source, folders, stem):
     # "(x)" groups files and "@x" is a slot: neither appears in the URL.
     route = _next_path([f for f in folders if not f.startswith(("(", "@"))])
     if stem == "page":
-        return [source.fact("route", f"GET {route}", _default_export(source))]
+        return [_page(source, "GET", route, base)]
     return [
-        source.fact("route", f"{name} {route}", position)
+        _next_route(source, name, route, base, position)
         for name, position in _exports(source)
         if name in HTTP_METHODS
     ]
 
 
-def _pages_route(source, folders, stem):
+def _pages_route(source, folders, stem, base):
     if not folders and stem in ("_app", "_document", "_error", "404", "500"):
         return []
     route = _next_path([*folders, *([] if stem == "index" else [stem])])
     method = "ANY" if (*folders, stem)[0] == "api" else "GET"
-    return [source.fact("route", f"{method} {route}", _default_export(source))]
+    return [_page(source, method, route, base)]
+
+
+def _page(source, method, route, base):
+    """Next.js serves the default export; without one, the file is not a page."""
+    match = _EXPORT_DEFAULT.search(source.code) or _MODULE_EXPORT.search(source.code)
+    if match is None:
+        return source.fact("route", None, 0)
+    return _next_route(source, method, route, base, match.start())
+
+
+def _next_route(source, method, route, base, position):
+    value = None if base is None else f"{method} {_join(base, route)}"
+    return source.fact("route", value, position)
 
 
 def _next_path(segments):
     return "/" + "/".join(re.sub(r"\[{1,2}([^\[\]]+)\]{1,2}", r"{\1}", s) for s in segments)
-
-
-def _default_export(source):
-    match = _EXPORT_DEFAULT.search(source.code)
-    return match.start() if match else 0
 
 
 def _exports(source):
@@ -381,46 +523,85 @@ _IMPORTS_EXPRESS = re.compile(r"""(?:\bfrom\s*|\brequire\s*\(\s*)["']express["']
 _CREATED = re.compile(
     r"\b(\w+)\s*(?::\s*[\w.]+\s*)?=\s*(?:express\s*\.\s*)?(express|Router)\s*\("
 )
-_PARAMETER = re.compile(r"[(,]\s*(\w+)\s*:\s*(?:express\.)?(Express|Application|Router)\b")
-_IMPORT = re.compile(r"\bimport\s+(?!type\b)([^;'\"]+?)\s*from\s*(?=[\"'])")
-_REQUIRE = re.compile(r"\b(?:const|let|var)\s+(\w+|\{[^}]*\})\s*=\s*require\s*\(\s*(?=[\"'])")
-_MODULE_EXPORT = re.compile(r"(?:\bexport\s+default|\bmodule\s*\.\s*exports\s*=)\s*(\w+)")
+_PARAMETER = re.compile(r"\b(\w+)\s*:\s*(?:express\.)?(Express|Application|Router)\b")
+_IMPORT = re.compile(r"\bimport\s+(?!type\b)((?:(?!\bimport\b)[^;'\"]){1,2000}?)\s*from\s*(?=[\"'])")
+_REQUIRE = re.compile(r"\b(?:const|let|var)\s+(\w+|\{[^{}]*\})\s*=\s*require\s*\(\s*(?=[\"'])")
+_MODULE_EXPORT = re.compile(r"\bexport\s+default\b\s*(\w*)|\bmodule\s*\.\s*exports\s*=\s*(\w*)")
+_COMMON_LIST = re.compile(r"\bmodule\s*\.\s*exports\s*=\s*\{([^{}]*)\}")
+_COMMON_NAME = re.compile(r"(?<![\w$])(?:module\s*\.\s*)?exports\s*\.\s*(\w+)\s*=\s*(\w+)\s*(?:;|\n|$)")
 _VERBS = "get|post|put|patch|delete|head|options|all"
+_CALL = re.compile(rf"(?<![\w$.])(this\s*\.\s*)?(\w+)\s*\.\s*({_VERBS}|route|use)\s*\(")
+_CHAINED = re.compile(rf"\s*\.\s*({_VERBS})\s*\(")
 
 
 @dataclass
 class Module:
-    """A file that uses Express: its routers, what it imports and where each one is mounted."""
+    """A file that uses Express. A router is known by its name and the place of its declaration."""
 
     source: Source
-    routers: dict  # name -> whether it is the application
-    imports: dict  # local name -> (module, exported name)
-    mounts: dict = field(default_factory=dict)  # name -> [(module, name of the parent, prefix)]
+    routers: dict  # router -> whether it is an application
+    imports: dict  # local name -> (file, exported name)
+    exports: dict  # exported name -> router
+    mounts: dict = field(default_factory=dict)  # router -> [(module, parent, prefix)]
 
 
 def _express_routes(sources):
-    modules = {
-        path: Module(source, _routers(source), _imports(source))
-        for path, source in sources.items()
-        if _IMPORTS_EXPRESS.search(source.text) and not _is_test(path)
-    }
+    modules = {}
+    for path, source in sources.items():
+        if _IMPORTS_EXPRESS.search(source.text) and not _is_test(path):
+            routers = _routers(source)
+            modules[path] = Module(source, routers, _imports(source), _exported(source, routers))
     for module in modules.values():
         _find_mounts(module, modules)
     facts = []
     for module in modules.values():
-        for name, verb, route, position in _calls(module):
-            for prefix in _prefixes(module, name, modules, ()):
-                if route is None or prefix is None:
-                    facts.append(module.source.fact("route", None, position))
-                else:
-                    value = f"{'ANY' if verb == 'all' else verb.upper()} {_join(prefix, route)}"
-                    facts.append(module.source.fact("route", value, position))
+        for router, verb, route, position in _calls(module):
+            for prefix in _prefixes(module, router, modules, ()):
+                known = route is not None and prefix is not None
+                method = "ANY" if verb == "all" else verb.upper()
+                value = f"{method} {_join(prefix, route)}" if known else None
+                facts.append(module.source.fact("route", value, position))
     return facts
 
 
+def _reference(source, name, position, of_this):
+    """What identifies the variable `name`, or the property `this.name`, at `position`."""
+    return ("this", name) if of_this else (name, source.owner(name, position))
+
+
 def _routers(source):
-    routers = {m[1]: m[2] == "express" for m in _CREATED.finditer(source.code)}
-    return routers | {m[1]: m[2] != "Router" for m in _PARAMETER.finditer(source.code)}
+    routers = {}
+    for match in _CREATED.finditer(source.code):
+        router = _reference(source, match[1], match.start(), False)
+        if router[1] is None or source.code.endswith("this.", 0, match.start()):
+            router = ("this", match[1])  # a property of a class
+        routers[router] = match[2] == "express"
+    for match in _PARAMETER.finditer(source.code):
+        router = _reference(source, match[1], match.start(), False)
+        if router[1] == match.start():
+            routers.setdefault(router, match[2] != "Router")
+    return routers
+
+
+def _exported(source, routers):
+    """The routers that other files can import, by the name they are exported with."""
+    names = {}
+    for match in _EXPORT_NAME.finditer(source.code):
+        names[match[1]] = match[1]
+    for match in _MODULE_EXPORT.finditer(source.code):
+        names["default"] = match[1] or match[2] or ""
+    for pattern, separator in ((_EXPORT_LIST, r"\bas\b"), (_COMMON_LIST, ":")):
+        for match in pattern.finditer(source.code):
+            for item in match[1].split(","):
+                words = [word.strip() for word in re.split(separator, item)]
+                if separator == ":":
+                    words.reverse()
+                names[words[-1]] = words[0]
+    for match in _COMMON_NAME.finditer(source.code):
+        names[match[1]] = match[2]
+    end = len(source.code)
+    found = {public: (local, source.owner(local, end - 1)) for public, local in names.items() if local}
+    return {public: router for public, router in found.items() if router in routers}
 
 
 def _imports(source):
@@ -441,65 +622,75 @@ def _imports(source):
     return names
 
 
+def _registrations(module, *methods):
+    """Calls to the methods of a router, as (router, method, match)."""
+    for match in _CALL.finditer(module.source.code):
+        router = _reference(module.source, match[2], match.start(2), match[1])
+        if router in module.routers and (match[3] in methods or not methods):
+            yield router, match[3], match
+
+
 def _calls(module):
     """Each registered route as (router, verb, path or None, position)."""
     source = module.source
-    for name in module.routers:
-        for match in re.finditer(rf"\b{name}\s*\.\s*({_VERBS})\s*\(", source.code):
-            route = source.literal(match.end())
-            if route is None or route.startswith(("/", "*")):
-                yield name, match[1], route, match.start()
-        for match in re.finditer(rf"\b{name}\s*\.\s*route\s*\(", source.code):
-            route = source.literal(match.end())
-            position = source.closing(match.end())
-            chained = re.compile(rf"\s*\.\s*({_VERBS})\s*\(")
-            while verb := chained.match(source.code, position):
-                yield name, verb[1], route, verb.start(1)
-                position = source.closing(verb.end())
+    for router, method, match in _registrations(module):
+        route = source.literal(match.end())
+        if method == "route":
+            position = source.after(match.end() - 1)
+            while verb := _CHAINED.match(source.code, position):
+                yield router, verb[1], route, verb.start(1)
+                position = source.after(verb.end() - 1)
+        elif method != "use" and (route is None or route.startswith(("/", "*"))):
+            yield router, method, route, match.start()
 
 
 def _find_mounts(module, modules):
     source = module.source
-    for parent in module.routers:
-        for match in re.finditer(rf"\b{parent}\s*\.\s*use\s*\(", source.code):
-            start, end = match.end(), source.closing(match.end()) - 1
-            arguments = source.code[start:end]
-            first = re.match(r"\s*(?:([\"'`])|(\w+)\s*(?:,|$))", arguments)
-            prefix = source.literal(start)
-            if prefix is None and first and first[2]:
-                prefix = "" if _router_named(module, first[2], modules) else None
-            elif prefix is None and re.match(r"\s*(?:require|\w+(?:\.\w+)*)\s*\(", arguments):
-                prefix = ""  # a middleware or a router, not a path
-            targets = [
-                _router_named(module, word, modules) for word in re.findall(r"\w+", arguments)
-            ]
-            for call in re.finditer(r"\brequire\s*\(\s*", arguments):
-                path = source.literal(start + call.end())
-                if path:
-                    targets.append(_exported(module, path, "default", modules))
-            for target in targets:
-                if target:
-                    target[0].mounts.setdefault(target[1], []).append((module, parent, prefix))
+    for parent, _, match in _registrations(module, "use"):
+        opening = match.end() - 1
+        targets = []  # (position, router) of each argument that is a router
+        end = source.after(opening) - 1
+        for word in re.compile(r"(?<![\w$.])(this\s*\.\s*)?(\w+)").finditer(source.code, opening, end):
+            if source.enclosing(word.start()) != opening:
+                continue
+            if word[2] == "require":
+                call = re.compile(r"\s*\(\s*").match(source.code, word.end())
+                path = source.literal(call.end()) if call else None
+                target = _imported(module, path, "default", modules) if path else None
+            else:
+                target = _router_named(module, word, modules)
+            if target:
+                targets.append((word.start(), target))
+        # The path is optional: without it, the first argument is a router or a middleware of
+        # Express. Anything else may be a path, so the prefix is not known.
+        prefix = source.literal(match.end())
+        first = re.compile(r"\s*").match(source.code, match.end()).end()
+        if prefix is None and (
+            any(position == first for position, _ in targets)
+            or re.compile(r"express\s*\.\s*\w+\s*\(").match(source.code, first)
+        ):
+            prefix = ""
+        for _, (other, router) in targets:
+            other.mounts.setdefault(router, []).append((module, parent, prefix))
 
 
-def _router_named(module, name, modules):
-    """The router that a name of this module stands for: (module, name), or None."""
-    if name in module.routers:
-        return module, name
-    return _exported(module, *module.imports[name], modules) if name in module.imports else None
-
-
-def _exported(module, target, name, modules):
-    """The router that `module` gets when it imports `name` from `target`."""
-    other = _resolve(module.source.path.parent, target, modules)
-    if other is None:
+def _router_named(module, word, modules):
+    """The router that a word of this module stands for, as (module, router), or None."""
+    name = word[2]
+    router = _reference(module.source, name, word.start(2), word[1])
+    if router in module.routers:
+        return module, router
+    # A parameter with the name of an import is something else.
+    top = module.source.owner(name, len(module.source.code) - 1)
+    if word[1] or name not in module.imports or router[1] != top:
         return None
-    if name in other.routers:
-        return other, name
-    exported = _MODULE_EXPORT.search(other.source.code)
-    if exported and exported[1] in other.routers:
-        return other, exported[1]
-    return (other, next(iter(other.routers))) if len(other.routers) == 1 else None
+    return _imported(module, *module.imports[name], modules)
+
+
+def _imported(module, target, name, modules):
+    """The router that `module` gets when it imports `name` from `target`, or None."""
+    other = _resolve(module.source.path.parent, target, modules)
+    return (other, other.exports[name]) if other and name in other.exports else None
 
 
 def _resolve(folder, target, modules):
@@ -522,18 +713,18 @@ def _resolve(folder, target, modules):
     return None
 
 
-def _prefixes(module, name, modules, seen):
+def _prefixes(module, router, modules, seen):
     """Every path where a router answers; None stands for one that cannot be known."""
-    key = (module.source.path, name)
-    mounts = module.mounts.get(name, [])
-    if key in seen or (not mounts and not module.routers[name]):
+    key = (module.source.path, router)
+    mounts = module.mounts.get(router, [])
+    if key in seen or (not mounts and not module.routers[router]):
         return [None]
     if not mounts:
         return [""]
     return [
         None if above is None or prefix is None else _join(above, prefix) if prefix else above
-        for parent, parent_name, prefix in mounts
-        for above in _prefixes(parent, parent_name, modules, (*seen, key))
+        for parent, parent_router, prefix in mounts
+        for above in _prefixes(parent, parent_router, modules, (*seen, key))
     ]
 
 

@@ -1,3 +1,4 @@
+import time
 from pathlib import Path
 
 import docfiel.detectors
@@ -332,3 +333,150 @@ def test_a_renamed_next_export_uses_its_public_name(project):
     )
 
     assert found(facts, "route") == {("GET /a", "app/a/route.ts", 1)}
+
+
+NEXT = '{"dependencies": {"next": "16"}}'
+
+
+def express(project, body, **files):
+    return project(**{"app.js": f'import express, {{ Router }} from "express";\n{body}', **files})
+
+
+def values(facts, kind):
+    return {fact.value for fact in facts if fact.kind == kind}
+
+
+@pytest.mark.parametrize(
+    "other",
+    [
+        "function b(env) { return env.INVENTED; }",
+        "const b = (env) => env.INVENTED;",
+        "const b = env => env.INVENTED;",
+        "const b = ({ env }) => { return env.INVENTED; };",
+        "function b(x: { a: string }, env: Other): { c: string } { return env.INVENTED; }",
+        "class B { read(env: Other): Promise<{ a: string }> { return env.INVENTED; } }",
+        "function b() { const env = other(); return env.INVENTED; }",
+        "function b() { const { env } = other(); return env.INVENTED; }",
+    ],
+)
+def test_a_name_means_the_environment_only_in_its_scope(project, other):
+    text = f"function a(env = process.env) {{ return env.REAL; }}\n{other}\n"
+    nested = f"const env = process.env;\n{other}\nexport const x = env.REAL;\n"
+
+    # None: something was read there, and it is not known whether it is the environment.
+    assert values(project(**{"a.ts": text}), "env_var") == {"REAL", None}
+    assert values(project(**{"a.ts": nested}), "env_var") == {"REAL", None}
+
+
+def test_a_name_that_changes_its_value_is_not_the_environment_for_sure(project):
+    facts = project(**{"a.ts": "let env = process.env;\nenv = fake();\nenv.MAYBE;\n"})
+
+    assert found(facts, "env_var") == {(None, "a.ts", 3)}
+
+
+@pytest.mark.parametrize("prefix", ["getPrefix()", 'path.posix.join("/api", "v1")', "...args"])
+def test_does_not_drop_a_mount_path_that_comes_from_a_call(project, prefix):
+    facts = express(
+        project,
+        "const app = express();\nconst r = Router();\n"
+        f'app.use({prefix}, r);\nr.get("/me", h);\n',
+    )
+
+    assert values(facts, "route") == {None}
+
+
+def test_a_parameter_with_the_name_of_the_app_is_not_the_app(project):
+    facts = express(
+        project,
+        'const app = express();\napp.get("/real", h);\n'
+        'function t(app) { app.get("/not-express"); }\n'
+        'const u = (app) => app.get("/neither");\n'
+        'client.app.get("/nor-this");\n',
+    )
+
+    assert values(facts, "route") == {"GET /real"}
+
+
+def test_mounts_only_what_the_other_file_exports_with_that_name(project):
+    users = (
+        'import { Router } from "express";\nconst r = Router();\nr.get("/me", h);\n'
+        "export const logger = (req, res, next) => next();\n"
+    )
+    app = 'import { %s } from "./u";\nconst app = express();\napp.use("/x", %s);\n'
+
+    logger = express(project, app % ("logger", "logger"), **{"u.js": users})
+    renamed = express(
+        project, app % ("users", "users"), **{"u.js": users + "export { r as users };\n"}
+    )
+    common = express(
+        project, app % ("users", "users"), **{"u.js": users + "module.exports = { users: r };\n"}
+    )
+
+    assert values(logger, "route") == {None}
+    assert values(renamed, "route") == {"GET /x/me"}
+    assert values(common, "route") == {"GET /x/me"}
+
+
+def test_a_file_without_a_default_export_is_not_a_page(project):
+    facts = project(
+        **{
+            "package.json": NEXT,
+            "app/x/page.tsx": "// export default function Page() {}\n",
+            "pages/utils/format.ts": "export const f = 1;\n",
+        }
+    )
+
+    assert found(facts, "route") == {
+        (None, "app/x/page.tsx", 1),
+        (None, "pages/utils/format.ts", 1),
+    }
+
+
+@pytest.mark.parametrize(
+    ("config", "expected"),
+    [
+        ('module.exports = { basePath: "/docs" };', "GET /docs/a"),
+        ('// basePath: "/old"\nexport default { reactStrictMode: true };', "GET /a"),
+        ("module.exports = { basePath: process.env.BASE };", None),
+        ('const basePath = "/docs";\nmodule.exports = { basePath };', None),
+        ('module.exports = { pageExtensions: ["page.tsx"] };', None),
+    ],
+)
+def test_applies_the_base_path_of_next(project, config, expected):
+    facts = project(
+        **{
+            "package.json": NEXT,
+            "next.config.js": config,
+            "app/a/page.tsx": "export default 1;\n",
+        }
+    )
+
+    assert values(facts, "route") == {expected}
+
+
+def test_skips_installed_packages_and_names_the_contract_does_not_accept(tmp_path):
+    for name in ("node_modules/x/index.js", "a\\b.js", "ok.js"):
+        path = tmp_path / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("process.env.PORT;\n")
+
+    assert found(scan(tmp_path), "env_var") == {("PORT", "ok.js", 1)}
+
+
+def test_a_bracket_inside_a_regular_expression_does_not_move_the_scopes(project):
+    facts = project(
+        **{"a.ts": "function a(env = process.env) { const r = /[({]/; return env.A; }\n"
+           "function b(env) { return env.INVENTED; }\n"}
+    )
+
+    assert values(facts, "env_var") == {"A", None}
+
+
+@pytest.mark.parametrize("piece", ["a:", "a:<", "import a ", "export { ", "=/[", "/*", "{a", "(a,"])
+def test_a_long_line_does_not_block_the_scan(project, piece):
+    start = time.perf_counter()
+
+    facts = express(project, "const env = process.env; env.PORT;\n" + piece * 30_000)
+
+    assert "PORT" in values(facts, "env_var")
+    assert time.perf_counter() - start < 5
