@@ -6,13 +6,22 @@ also counts the corrections, so the limit does not depend on who corrects rememb
 
 import argparse
 import json
+import signal
 import sys
 from contextlib import contextmanager
 from pathlib import Path
 
 import docfiel.checks
 from docfiel import sections, workspace
-from docfiel.model import ContractError, Fact, Finding, dumps, exit_code, loads
+from docfiel.model import (
+    ContractError,
+    Fact,
+    Finding,
+    content_hash,
+    dumps,
+    exit_code,
+    loads,
+)
 from docfiel.registry import discover
 from docfiel.report import MAX_ATTEMPTS
 
@@ -23,13 +32,7 @@ class VerifyError(Exception):
 
 def verify(root, docs, facts):
     """The findings of every check on `docs`, paths relative to `root`."""
-    findings = []
-    for doc in docs:
-        try:
-            text = (root / doc).read_text(encoding="utf-8", errors="replace")
-            sections.parse(text, doc.as_posix())
-        except sections.SectionError as error:
-            findings.append(Finding("sections", "error", doc.as_posix(), None, str(error), "exists"))
+    findings = _section_findings(root, docs)
     with _hidden_files_present(root):
         for module in discover(docfiel.checks):
             try:
@@ -40,6 +43,33 @@ def verify(root, docs, facts):
     return findings
 
 
+def _section_findings(root, docs):
+    """Each section needs its record: without one, nobody knows which facts it came from."""
+    recorded = {(s.file, s.id): s.content_hash for s in sections._saved(root)}
+    findings = []
+    for doc in docs:
+        file = doc.as_posix()
+        text = (root / doc).read_text(encoding="utf-8", errors="replace")
+        try:
+            blocks = sections.parse(text, file)
+        except sections.SectionError as error:
+            findings.append(Finding("sections", "error", file, None, str(error), "exists"))
+            continue
+        for block in blocks:
+            digest = recorded.get((file, block.id))
+            if digest == content_hash(block.content):
+                continue
+            severity, problem = (
+                ("error", "is not in the manifest: record it with its facts")
+                if digest is None
+                else ("warning", "changed after it was recorded")
+            )
+            line = text.count("\n", 0, block.start)
+            message = f"section '{block.id}' {problem}"
+            findings.append(Finding("sections", severity, file, line, message, "exists"))
+    return findings
+
+
 @contextmanager
 def _hidden_files_present(root):
     """Put back the files hidden because of their secrets: a document may name them."""
@@ -47,9 +77,12 @@ def _hidden_files_present(root):
         hidden = workspace.restore(root)["restored"] if _is_workspace(root) else []
     except workspace.WorkspaceError as error:
         raise VerifyError(str(error)) from error
+    # By default this signal ends Python without running the "finally".
+    previous = signal.signal(signal.SIGTERM, lambda *_: sys.exit(2))
     try:
         yield
     finally:
+        signal.signal(signal.SIGTERM, previous)
         if hidden:
             again = [Finding("secrets", "warning", f, 1, "Hidden.", "exists") for f in hidden]
             workspace.hide(root, again)
@@ -114,6 +147,7 @@ def main(argv):
             options.attempts.write_text(counter, encoding="utf-8")
     except (
         VerifyError,
+        sections.SectionError,
         workspace.WorkspaceError,
         ContractError,
         OSError,

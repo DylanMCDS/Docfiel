@@ -168,6 +168,23 @@ def test_a_repository_without_code_leaves_nothing_behind(run_cli, tmp_path, repo
     assert git(repo, "branch", "--format=%(refname:short)") == "main"
 
 
+def test_a_readme_with_a_secret_is_left_to_the_person(run_cli, tmp_path, repo):
+    (repo / "README.md").write_text(f"# Shop\n\nexport TOKEN={FAKE_TOKEN}\n")
+    git(repo, "commit", "-q", "-am", "with a token")
+    before = git(repo, "show-ref"), git(repo, "status", "--porcelain")
+    created = json.loads(run_cli("workspace", "create", "--root", str(repo)).stdout)
+    space, scan = created["path"], str(tmp_path / "scan.json")
+    run_cli("scan", "--root", space, "--out", scan)
+
+    hidden = json.loads(run_cli("workspace", "hide", "--root", space, "--scan", scan).stdout)
+    assert "README.md" in hidden["hidden"]
+    assert run_cli("workspace", "remove", "--root", space).returncode == 0
+    git(repo, "branch", "-d", created["branch"])
+
+    assert (git(repo, "show-ref"), git(repo, "status", "--porcelain")) == before
+    assert re.search(r"`hidden`.*README\.md.*\*\*stop\*\*", SKILL.read_text())
+
+
 def test_the_skill_uses_only_commands_that_exist(run_cli):
     text = SKILL.read_text()
     calls = set(re.findall(r'run\.py" (\w+)(?: (create|hide|commit|remove|restore|record|status|language)\b)?', text))

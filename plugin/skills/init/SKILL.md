@@ -38,6 +38,7 @@ Every command below is one call. `REPO`, `WORK` and `TEMP` stand for full paths:
    ```bash
    python3 "${CLAUDE_PLUGIN_ROOT}/scripts/run.py" workspace hide --root "WORK" --scan "TEMP/scan.json"
    ```
+   If the `hidden` list has `README.md`, remove the worktree (step 7), delete its branch as in 3, tell the person the file and line of the possible secret, never its value, and **stop**: only they can clean that file. If it has another document that you would write, leave that document as it is and say so in the report.
 5. See what a previous run left.
    ```bash
    python3 "${CLAUDE_PLUGIN_ROOT}/scripts/run.py" sections status --root "WORK"
@@ -109,17 +110,18 @@ The report stays next to the worktree and **out of the commits**: it says where 
 
 ## 7. Deliver
 
-1. Commit by name every file you wrote: documents, images and the two files of `.docfiel/`.
+1. Run `sections status` as in step 1. Every section you wrote must be `intact`; record again the ones that are not, or the next run will take them for handwritten.
+2. Commit by name every file you wrote: documents, images and the two files of `.docfiel/`.
    ```bash
    python3 "${CLAUDE_PLUGIN_ROOT}/scripts/run.py" workspace commit --root "WORK" --message "docs: document the project with Docfiel" README.md docs/assets/cover-dark.svg docs/assets/cover-light.svg .docfiel/config.json .docfiel/manifest.json
    ```
    If it refuses a file, the message says why. Leave that file out only if the documents do not need it, and tell the person.
-2. Remove the worktree. The branch stays, and the person can switch to it.
+3. Remove the worktree. The branch stays, and the person can switch to it.
    ```bash
    python3 "${CLAUDE_PLUGIN_ROOT}/scripts/run.py" workspace remove --root "WORK"
    ```
    If it says that something is not committed, look at it: commit what belongs to the documents and delete only what you created.
-3. Tell the person, in a few lines and in this order:
+4. Tell the person, in a few lines and in this order:
    - what is **pending** or needs their decision, including possible secrets by file and line;
    - what was written, and what was corrected in their text;
    - the branch, how to see it (`git switch BRANCH`) and that they can delete it if they do not want it;

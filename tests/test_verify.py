@@ -1,10 +1,11 @@
 import json
+import signal
 import subprocess
 from pathlib import Path
 
 import docfiel.checks
 import pytest
-from docfiel import sections, verify
+from docfiel import sections, verify, workspace
 from docfiel.model import Fact, Finding, Section, dumps, loads
 
 FACTS = [
@@ -152,6 +153,57 @@ def test_a_damaged_counter_does_not_start_again(repo, capsys):
 
     assert (code, summary) == (2, None)
     assert "attempts.json" in errors
+
+
+def test_a_section_that_nobody_recorded_is_an_error(repo, capsys):
+    (repo / "README.md").write_text(README)
+
+    code, _, _ = check(capsys, repo)
+
+    assert code == 1
+    (error,) = [f for f in findings(repo) if f.severity == "error"]
+    assert (error.check, error.file) == ("sections", "README.md")
+    assert "install" in error.message
+
+
+def test_a_section_changed_after_its_record_is_a_warning(committed, capsys):
+    (committed / "README.md").write_text(README)
+    record(capsys, committed, INSTALL)
+    assert check(capsys, committed)[1]["warnings"] == 0
+    (committed / "README.md").write_text(README.replace("npm run dev", "npm run dev "))
+
+    code, summary, _ = check(capsys, committed)
+
+    assert (code, summary["warnings"]) == (0, 1)
+    assert [f.check for f in findings(committed) if f.severity == "warning"] == ["sections"]
+
+
+def test_hides_the_secrets_again_when_it_is_stopped(committed, capsys, tmp_path, monkeypatch):
+    (committed / "settings.py").write_text(f'TOKEN = "{FAKE_TOKEN}"\n')
+    save(committed)
+    space = Path(run(capsys, workspace, "create", "--root", committed)[1]["path"])
+    found = [Finding("secrets", "warning", "settings.py", 1, "x", "exists")]
+    (tmp_path / "secrets.json").write_text(dumps(Finding, found))
+    run(capsys, workspace, "hide", "--root", space, "--scan", tmp_path / "secrets.json")
+    extra = tmp_path / "extra"
+    extra.mkdir()
+    (extra / "zz_stop.py").write_text(
+        "import os, signal\n"
+        "def check(root, docs, facts):\n"
+        "    assert (root / 'settings.py').exists()\n"
+        "    os.kill(os.getpid(), signal.SIGTERM)\n"
+    )
+    monkeypatch.setattr(docfiel.checks, "__path__", [str(extra)])
+    previous = signal.signal(signal.SIGTERM, lambda *_: None)
+    try:
+        with pytest.raises(SystemExit) as stopped:
+            check(capsys, space)
+    finally:
+        signal.signal(signal.SIGTERM, previous)
+
+    assert stopped.value.code == 2
+    assert not (space / "settings.py").exists()
+    assert run(capsys, workspace, "restore", "--root", space)[1] == {"restored": ["settings.py"]}
 
 
 # sections
