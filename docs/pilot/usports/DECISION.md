@@ -8,7 +8,7 @@
 1. Entre A, B y C: "me gusta la A y C, busca si puedes encontrar una combinacion atractiva".
 2. Sobre la D: "me gusta la D, pero me gustaria que uses los diseños del modelado 3d del mismo proyecto".
 
-El cambio pedido ya está aplicado. El resultado final se aprueba con el merge del PR.
+El cambio pedido ya está aplicado. Dylan aún no ha visto el resultado con el avatar 3D; si pide ajustes, van en una tarea de seguimiento.
 
 ## Qué cuenta
 El QR de la cancha aparece bajo el foco, sus módulos forman la silueta de quien juega y el escaneo revela su avatar botando el balón. Es el recorrido real de USports: escanear, convertirse en avatar y jugar.
