@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 560" role="img" aria-labelledby="t">
+  <title id="t">Demo</title>
+  <style>
+    .name { fill: #1A1D21; font: 700 88px system-ui, sans-serif }
+    @media (prefers-reduced-motion: no-preference) {
+      .ball { animation: cross 6s ease-in-out infinite }
+      @keyframes cross { from { transform: translateX(-400px) } to { transform: none } }
+    }
+  </style>
+  <defs><linearGradient id="g"><stop offset="0" stop-color="#FF5A1F"/><stop offset="1" stop-color="#C93A05"/></linearGradient></defs>
+  <rect width="1200" height="560" fill="#FFFFFF"/>
+  <circle class="ball" cx="980" cy="280" r="90" fill="url(#g)"/>
+  <text class="name" x="80" y="310">Demo</text>
+</svg>
