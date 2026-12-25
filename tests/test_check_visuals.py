@@ -316,3 +316,46 @@ def test_a_hostile_svg_does_not_block_the_check(root, extra):
     with_svg(root, inside(extra))
 
     assert time.process_time() - start < 2
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [
+        r"<style>.a { fill: u\rl(https://example.com/a) }</style>",
+        r"<style>@\import 'https://example.com/a.css';</style>",
+        r'<rect fill="u\rl(https://example.com/a)"/>',
+        '<style>.a { content: "/*" } @import "https://example.com/a.css"; .c { content: "*/" }</style>',
+        '<style><g/>@import "https://example.com/a.css";</style>',
+        '<style>.a { background: image-set("other.png" 1x) }</style>',
+        '<style>.a { background: src("https://example.com/a.png") }</style>',
+    ],
+)
+def test_rejects_disguised_remote_resources(root, extra):
+    assert "outside the file" in with_svg(root, inside(extra))
+
+
+def test_a_string_cannot_hide_an_animation(root):
+    hidden = '<style>.a { content: "/*" } .b { animation: spin 1s } .c { content: "*/" }</style>'
+
+    assert "prefers-reduced-motion" in with_svg(root, inside(hidden))
+
+
+@pytest.mark.parametrize(
+    "source", ["a" * 300 + ".svg", "loop.svg", "a%00b.svg", "a%5Cb.svg"]
+)
+def test_a_strange_file_is_a_finding_and_not_a_crash(root, source):
+    (root / "loop.svg").symlink_to(root / "loop.svg")
+    (root / "a\\b.svg").write_text(VALID)
+
+    found = problems(root, f'<img alt="x" src="{source}">\n')
+
+    assert [file for file, _ in found] == ["README.md"]
+
+
+def test_many_properties_on_many_elements_do_not_block_the_check(root):
+    properties = "".join(f"p{number}:0;" for number in range(12_000))
+    start = time.process_time()
+
+    with_svg(root, inside("<style>*{" + properties + "}</style>" + "<g/>" * 20_000))
+
+    assert time.process_time() - start < 2

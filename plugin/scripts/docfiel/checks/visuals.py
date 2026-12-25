@@ -43,8 +43,12 @@ _INNER = re.compile(
     r"#|data:(?:image/(?:png|jpeg|gif|webp)|font/|application/(?:x-)?font)",
     re.IGNORECASE,
 )
-_CSS_URL = re.compile(r"url\(\s*[\"']?\s*([^\"')]*)", re.IGNORECASE)
-_CSS_ESCAPE = re.compile(r"\\([0-9a-f]{1,6})\s?", re.IGNORECASE)
+_CSS_URL = re.compile(r"(?:url|src)\(\s*[\"']?\s*([^\"')]*)", re.IGNORECASE)
+_CSS_ESCAPE = re.compile(r"\\(?:([0-9a-f]{1,6})\s?|(.)|\n)", re.IGNORECASE)
+# A string, closed or not, or a comment: whichever starts first hides the other.
+_CSS_OPAQUE = re.compile(
+    r"\"(?:\\.|[^\"\\\n])*+\"?|'(?:\\.|[^'\\\n])*+'?|/\*.*?(?:\*/|\Z)", re.DOTALL
+)
 
 
 def check(root, docs, facts):
@@ -89,11 +93,16 @@ def _check_use(root, doc, image, themes):
         if file is None:
             missing.add(source)
             yield _finding(
-                "error", doc, line, f"The image is outside the repository: {source}"
+                "error",
+                doc,
+                line,
+                f"The image is outside the repository, or its path cannot be used: {_short(source)}",
             )
-        elif not (root / file).is_file():
+        elif not _is_file(root / file):
             missing.add(source)
-            yield _finding("error", doc, line, f"The image does not exist: {source}")
+            yield _finding(
+                "error", doc, line, f"The image does not exist: {_short(source)}"
+            )
         else:
             files.setdefault(theme, file)
             themes.setdefault(file, theme)
@@ -123,11 +132,23 @@ def _resolve(root, doc, source):
     source = unquote(re.split(r"[?#]", source)[0])
     base = root if source.startswith("/") else root / PurePosixPath(doc).parent
     try:
-        return (
+        path = (
             (base / source.lstrip("/")).resolve().relative_to(root.resolve()).as_posix()
         )
-    except (ValueError, OSError):
+    except (
+        ValueError,
+        OSError,
+        RuntimeError,
+    ):  # RuntimeError: a loop of links in Python 3.11
         return None
+    return None if "\\" in path else path  # the contract has no place for a backslash
+
+
+def _is_file(path):
+    try:
+        return path.is_file()
+    except OSError:  # for example, a name that is too long
+        return False
 
 
 def _without_examples(text):
@@ -224,15 +245,16 @@ def _check_file(root, file, theme):
         yield _finding("error", file, line, problem)
         return
     elements = list(svg.iter())
-    css = _clean_css("\n".join(e.text or "" for e in elements if _name(e) == "style"))
+    css = "\n".join("".join(e.itertext()) for e in elements if _name(e) == "style")
+    structure = _css_structure(css)
     errors = [
         *_active_content(elements),
         *_outside_resources(elements, css),
-        *_motion(elements, css),
+        *_motion(elements, structure),
     ]
     for message in dict.fromkeys(errors):
         yield _finding("error", file, None, message)
-    for message in dict.fromkeys(_contrast(svg, css, PAGE[theme or "light"])):
+    for message in dict.fromkeys(_contrast(svg, structure, PAGE[theme or "light"])):
         yield _finding("warning", file, None, message)
     if not errors:
         yield _finding(
@@ -297,23 +319,21 @@ def _outside_resources(elements, css):
             )
             if is_resource and value and not _INNER.match(value):
                 yield f"The SVG uses something outside the file: {key}={_short(value)}"
-            yield from _outside_css(
-                _clean_css(value) if "(" in value or "\\" in value else ""
-            )
+            if "(" in value or "\\" in value:
+                yield from _outside_css(value)
     yield from _outside_css(css)
 
 
 def _outside_css(css):
+    # Comments are read too: telling them from strings is what a disguise would exploit.
+    css = _read_escapes(css)
     if re.search(r"@import", css, re.IGNORECASE):
         yield "The SVG uses something outside the file: @import in its styles."
     for match in _CSS_URL.finditer(css):
         if match[1].strip() and not _INNER.match(match[1].strip()):
             yield f"The SVG uses something outside the file: url({_short(match[1])})"
-    if "image-set" in css.lower():
-        for match in re.finditer(
-            r"[\"']\s*((?:https?:)?//[^\"']*)", css, re.IGNORECASE
-        ):
-            yield f"The SVG uses something outside the file: {_short(match[1])}"
+    if re.search(r"image-set\(", css, re.IGNORECASE):
+        yield "The SVG uses something outside the file: image-set() in its styles."
 
 
 def _motion(elements, css):
@@ -323,7 +343,7 @@ def _motion(elements, css):
             "The SVG is animated with <animate> or a similar element, which prefers-reduced-motion "
             "cannot stop: use CSS animations."
         )
-    styles = " ".join(element.get("style", "") for element in elements)
+    styles = _css_structure(";".join(element.get("style", "") for element in elements))
     moves, stops = _animates(styles), False
     for media, _, body in _rules(css):
         media = " ".join(media)
@@ -380,11 +400,7 @@ def _contrast(svg, css, page):
         opaque = all(
             _number(own.get(key, "1")) == 1 for key in ("opacity", "fill-opacity")
         )
-        known = (
-            known
-            and opaque
-            and not ({"transform", "animation", "display", "visibility"} & own.keys())
-        )
+        known = known and opaque and not (_HARD & own.keys())
         color = _color(style["fill"])
         if name == "text":
             x, y = _number(element.get("x", "0")), _number(element.get("y", "0"))
@@ -403,6 +419,8 @@ def _contrast(svg, css, page):
 
 
 _INHERITED = {"fill", "font-size", "font-weight"}
+_HARD = {"transform", "animation", "animation-name", "display", "visibility"}
+_USED = _INHERITED | _HARD | {"font", "opacity", "fill-opacity"}
 _SHAPES = {"rect", "circle", "ellipse", "path", "polygon", "polyline"}
 
 
@@ -445,7 +463,7 @@ def _declarations(body):
     found = {}
     for part in body.split(";"):
         key, colon, value = part.partition(":")
-        if colon:
+        if colon and key.strip().lower() in _USED:
             found[key.strip().lower()] = value.replace("!important", "").strip()
     font = re.search(r"([\d.]+)px", found.get("font", ""))
     if font:
@@ -539,14 +557,24 @@ def _rules(css):
         start = match.end()
 
 
-def _clean_css(css):
-    """CSS without comments and with its escapes read, so that `u\\72l(` is seen as `url(`."""
+def _css_structure(css):
+    """CSS without comments and with its strings empty, so that only its rules are left."""
+    css = _CSS_OPAQUE.sub(lambda match: " " if match[0].startswith("/") else '""', css)
+    return _read_escapes(css, special="_")
+
+
+def _read_escapes(css, special=None):
+    """Read the escapes, so that `u\\72l(` and `u\\rl(` are seen as `url(`.
+
+    `special` replaces the escaped characters that would otherwise look like syntax.
+    """
 
     def read(match):
-        code = int(match[1], 16)
-        return chr(code) if 0 < code < 0xD800 else " "
+        code = int(match[1], 16) if match[1] else 0
+        char = match[2] or (chr(code) if 0 < code < 0xD800 else "")
+        return special if special and char in ("{", "}", ";") else char
 
-    return _CSS_ESCAPE.sub(read, re.sub(r"/\*.*?(?:\*/|\Z)", " ", css, flags=re.DOTALL))
+    return _CSS_ESCAPE.sub(read, css)
 
 
 def _name(element):
