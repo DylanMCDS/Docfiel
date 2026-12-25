@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "findings": [
+    {
+      "check": "claims",
+      "severity": "ok",
+      "file": "README.md",
+      "line": 14,
+      "message": "The script 'dev' exists in web/package.json.",
+      "level": "exists"
+    },
+    {
+      "check": "claims",
+      "severity": "error",
+      "file": "README.md",
+      "line": 18,
+      "message": "The script 'start' does not exist in web/package.json.",
+      "level": "exists"
+    },
+    {
+      "check": "claims",
+      "severity": "warning",
+      "file": "README.md",
+      "line": 30,
+      "message": "External link not checked: https://example.com/docs",
+      "level": "unverifiable"
+    },
+    {
+      "check": "visuals",
+      "severity": "error",
+      "file": "docs/assets/cover.svg",
+      "line": null,
+      "message": "The dark version of the cover is missing.",
+      "level": "exists"
+    }
+  ]
+}
