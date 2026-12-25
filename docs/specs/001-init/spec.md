@@ -1,5 +1,5 @@
 # Spec 001 · Documentar un repo desde cero (`/docfiel:init`)
-- Status: draft · Owner: Dylan · PROJECT principles: 1, 2, 3, 4, 6, 7
+- Status: approved (Dylan, 2026-12-25) · Owner: Dylan · PROJECT principles: 1, 2, 3, 4, 6, 7
 
 ## Problem
 Dylan tiene varios repos con documentación ausente, desigual o desactualizada. Escribirla a mano es lento, y la generada con IA suele ser genérica y a veces incluye comandos que no existen.
@@ -14,6 +14,8 @@ Dylan tiene varios repos con documentación ausente, desigual o desactualizada. 
 ### Escaneo
 - When se ejecuta `/docfiel:init`, the system shall guardar los hechos del repo en un JSON, cada uno con archivo y línea de origen.
 - If no reconoce un framework o dato, the system shall registrarlo como "no detectado" y no suponerlo.
+- The system shall ignorar las carpetas de herramientas ajenas al producto (`.uak/`, `.claude/`, `.agents/`, `.codex/` y similares) y no describirlas como parte del proyecto.
+- If la rama no contiene código de producto, the system shall avisarlo y detenerse antes de redactar.
 - If encuentra un `.env` o un secreto versionado, the system shall excluir su contenido de los hechos, documentos y reportes.
 
 ### Redacción
@@ -51,5 +53,5 @@ Dylan tiene varios repos con documentación ausente, desigual o desactualizada. 
 - Capturar automáticamente la interfaz de la app.
 
 ## Open questions
-- [ ] ¿Qué 3 repos de prueba, de stacks distintos? · answered by Dylan
+- [x] Repos de prueba: USports (web en TypeScript y worker en Python), inventario-ferreteria (Python, sin imágenes) y un repo privado en TypeScript sin README, cuyo nombre y contenido no se publican aquí · answered by Dylan (2026-12-25)
 - [x] Idioma: se pregunta al empezar, con inglés por defecto · answered by Dylan (2026-12-25)

@@ -52,7 +52,7 @@ La distribución de carpetas se fija en el `plan.md` del primer spec. Del preset
 ```text
 Mode: marathon
 Backlog-Proposed-Epoch: 0
-Backlog-Approved: no
+Backlog-Approved: yes
 Autonomy: yes
 Auto-Merge: no
 Review-Mode: claims
