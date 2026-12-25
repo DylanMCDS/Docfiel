@@ -6,3 +6,4 @@ Why: a reversible option after 15 min keeps work moving.
 - 1798234389 | DOC-012 | handwritten contradicted text is only proposed in the report | Why: spec and DOC-009 keep text outside markers
 - 1798234439 | DOC-003 | Dylan has not chosen yet; DECISION.md not written on purpose | Why: the criterion requires a human choice
 - 1798234586 | DOC-002 | not_detected facts keep file and line with value null; fact id and hash leave the line out; closed kind list; only severity error gives exit 1 | Why: seven tasks build on this in parallel and must agree
+- 1798234994 | DOC-004 | one JSON document with facts and findings; secret files and omissions are findings, check=secrets lists what DOC-010 must remove | Why: reuses the contract, no new format
