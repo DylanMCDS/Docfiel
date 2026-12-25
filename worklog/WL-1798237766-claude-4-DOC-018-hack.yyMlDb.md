@@ -11,3 +11,4 @@
 ## History
 - 1798237766 | CLAIMED | claude-4 | claim; next: escribir los tests con los casos de las revisiones; lessons shown #9,#8,#7,#4 | Harness: unknown | Model: unknown
 - 1798238299 | REVIEW | claude-4 | done; PR https://github.com/DylanMCDS/Docfiel/pull/23; evidence: Verify green; full suite 607 passed; ruff clean; evals 60 of 61, 0 false positives; two real repositories without false errors · red at 72b547e: >       assert results(root, shell(command)) == [expected]; reviewer: - | Harness: unknown | Model: unknown
+- 1798238481 | REVIEW | claude-5 | review; reject; SHA 783a009bff51a7a4004e7fac460cf309ac45c20f; reviewer claude-5; cause failure-path-not-handled (checks green) | Harness: claude-code | Model: claude-opus-5-6
