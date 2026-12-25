@@ -328,5 +328,31 @@ def test_long_runs_of_spaces_do_not_hang_the_scan(project, name, text):
     assert time.perf_counter() - start < 1
 
 
+def test_a_star_import_makes_constants_unknown(project):
+    code = "import os\nKEY = 'A'\nfrom local_settings import *\nLATER = 'B'\n"
+    code += "os.getenv(KEY)\nos.getenv(LATER)\n"
+    assert project("env_var", {"a.py": code}) == {(None, "a.py", 5), ("B", "a.py", 6)}
+
+
+def test_a_long_version_does_not_hang_the_scan(project):
+    version = "1" * 20_000 + ":"
+    text = f"[project]\nname = 'x'\nrequires-python = '{version}'\n"
+    start = time.perf_counter()
+    assert project("runtime", {"pyproject.toml": text}) == {(None, "pyproject.toml", 3)}
+    assert time.perf_counter() - start < 1
+
+
+def test_an_unknown_requirements_file_is_not_detected(project):
+    files = {"requirements/base.txt": "flask\n", "requirements/api.txt": "fastapi\n"}
+    assert project("dependency", files) == {
+        ("flask", "requirements/base.txt", 1),
+        (None, "requirements/api.txt", 1),
+    }
+
+
+def test_a_requirements_folder_without_python_says_nothing(project):
+    assert project(None, {"requirements/login.txt": "The user signs in.\n"}) == set()
+
+
 def test_says_nothing_about_a_repo_without_python(project):
     assert project(None, {"package.json": "{}", "requirements.md": "# Needs\n"}) == set()

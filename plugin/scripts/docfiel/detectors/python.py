@@ -53,7 +53,7 @@ _REQUIREMENTS_NAMES |= {"dev", "development", "test", "tests", "testing", "ci", 
 _DEV_FILE = re.compile(r"dev|test|lint|docs|ci\.")
 _TABLE = re.compile(r"\[\[?([\w.\-\"' ]+)\]\]?\s*(?:#.*)?")
 _VERSION = re.compile(r"[0-9]+(\.[0-9]+)*")
-_VERSION_RANGE = re.compile(r"[0-9A-Za-z.,<>=!~^*+| -]*[0-9*][0-9A-Za-z.,<>=!~^*+| -]*")
+_VERSION_RANGE = re.compile(r"[0-9A-Za-z.,<>=!~^*+| -]+")
 _ENV_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 
 
@@ -84,6 +84,10 @@ def detect(root, files):
             continue
         projects[home].modules.append(module)
         modules.append(module)
+
+    for file in filter(_is_unknown_requirements, sources):
+        if any(folder in projects for folder in file.parents):
+            found.unknown("dependency", file, 1)
 
     managed = _package_managers(found, sources)
     for folder, project in projects.items():
@@ -162,12 +166,19 @@ def _is_requirements(file):
     return (in_folder and file.stem in _REQUIREMENTS_NAMES) or bool(_REQUIREMENTS_FILE.fullmatch(file.name))
 
 
+def _is_unknown_requirements(file):
+    """A text beside the requirements that may list more, or be a note: nobody can tell."""
+    in_folder = file.parent.name == "requirements" and file.suffix == ".txt"
+    return in_folder and "docs" not in file.parts and not _is_requirements(file)
+
+
 def _is_manifest(file):
     return file.name in ("pyproject.toml", *UNREAD_MANIFESTS) or _is_requirements(file)
 
 
 def _is_support(file):
-    return file.name in LOCK_FILES or file.name == ".python-version"
+    pins = file.name in LOCK_FILES or file.name == ".python-version"
+    return pins or _is_unknown_requirements(file)
 
 
 def _project_dir(file):
@@ -328,7 +339,7 @@ def _pyproject(found, file, toml, pinned):
 
 def _runtime(found, version, file, line):
     """Record the version of Python, unless the text is something else."""
-    if _VERSION_RANGE.fullmatch(version):
+    if _VERSION_RANGE.fullmatch(version) and re.search(r"[0-9*]", version):
         found.add("runtime", f"python{version}", file, line)
     else:
         found.unknown("runtime", file, line)
@@ -451,8 +462,10 @@ class _Module:
                     )
             elif isinstance(node, ast.ImportFrom):
                 self._import_from(node)
+        # `from x import *` may give another value to any name assigned before it.
+        stars = [node.lineno for node in self.nodes if _imports_all(node)]
         for node in tree.body:
-            if isinstance(node, (ast.Assign, ast.AnnAssign)):
+            if isinstance(node, (ast.Assign, ast.AnnAssign)) and node.lineno > max(stars, default=0):
                 for name in _targets(node):
                     # Bound anywhere else: which value applies is only known at run time.
                     if len(self.bindings[name]) == 1:
@@ -533,6 +546,10 @@ def _bindings(nodes):
         for name in names:
             found.setdefault(name, []).append(kind)
     return found
+
+
+def _imports_all(node):
+    return isinstance(node, ast.ImportFrom) and node.names[0].name == "*"
 
 
 def _targets(node):
