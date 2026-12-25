@@ -11,6 +11,7 @@ The reader is deciding whether to depend on it. Show a small, complete example a
 | `install` | Installation / Instalación | package name, supported versions, extras | Always | Never. Do not offer a package registry unless the repo shows it is published there: explain how to install from the code |
 | `example` | Example / Ejemplo | public exports, real signatures; the repo's own examples or tests | Always, with imports and in one block that can be copied | Never; if no use can be traced to code or tests, leave a pending note |
 | `terminal` | none | real commands; output only from a real run | It also installs a command, or the example is run from a terminal | The code block already shows it |
+| `flow` | How it works / Cómo funciona | the stages the reader's data goes through | There are 3 or more stages that explain the result or where to extend it | It is a set of independent functions |
 | `usage` | Common tasks / Tareas comunes | public functions and their options | There are 2 to 5 frequent tasks besides the example | The example covers its use |
 | `api` | API / API | public exports with signature and purpose | There are about 8 or fewer | There are more: one line and a link to `docs/api.md` |
 | `compatibility` | Compatibility / Compatibilidad | declared versions, platforms, peer dependencies | It declares limits that change whether it can be used | One runtime version, already in `install` |

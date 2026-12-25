@@ -31,7 +31,7 @@ The reader wants to make a first request. Get them there before explaining the d
 {required headers, with placeholders such as YOUR_TOKEN}
 {body with the fields the schema requires}
 ```
-Describe the response from its schema: fields and types. Show a response body only if it comes from a real run or from an example kept in the repo, and say which.
+Describe the response from its schema: fields and types. Show a response body only if the repo proves it came from a real run, such as a recorded fixture, and say where it comes from.
 
 ## Common mistakes
 - Inventing a plausible JSON response.
