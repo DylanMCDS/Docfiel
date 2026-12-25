@@ -45,11 +45,15 @@ SETTINGS_CLASSES = {"pydantic_settings.BaseSettings", "pydantic.BaseSettings"}
 MAX_DEPTH = 30
 MAX_PREFIXES = 50
 
-_REQUIREMENT = re.compile(r"([A-Za-z0-9][A-Za-z0-9._-]*)\s*(?:\[[^\]]*\])?\s*(?=$|[<>=!~;@(])")
+# No two repeated spaces in a row in these patterns: a long line would take minutes.
+_REQUIREMENT = re.compile(r"([A-Za-z0-9][A-Za-z0-9._-]*)(?:\s*\[[^\]]*\])?\s*(?=$|[<>=!~;@(])")
 _REQUIREMENTS_FILE = re.compile(r"requirements([-_.].*)?\.txt")
-_DEV_FILE = re.compile(r"dev|test|lint|docs")
-_TABLE = re.compile(r"\s*\[\[?\s*([\w.\-\"' ]+?)\s*\]\]?\s*(?:#.*)?")
-_VERSION = re.compile(r"\d+(\.\d+)*")
+_REQUIREMENTS_NAMES = {"base", "common", "main", "prod", "production", "staging", "local"}
+_REQUIREMENTS_NAMES |= {"dev", "development", "test", "tests", "testing", "ci", "lint", "docs"}
+_DEV_FILE = re.compile(r"dev|test|lint|docs|ci\.")
+_TABLE = re.compile(r"\[\[?([\w.\-\"' ]+)\]\]?\s*(?:#.*)?")
+_VERSION = re.compile(r"[0-9]+(\.[0-9]+)*")
+_VERSION_RANGE = re.compile(r"[0-9A-Za-z.,<>=!~^*+| -]*[0-9*][0-9A-Za-z.,<>=!~^*+| -]*")
 _ENV_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 
 
@@ -155,7 +159,7 @@ def _is_portable(name):
 
 def _is_requirements(file):
     in_folder = file.parent.name == "requirements" and file.suffix == ".txt"
-    return in_folder or bool(_REQUIREMENTS_FILE.fullmatch(file.name))
+    return (in_folder and file.stem in _REQUIREMENTS_NAMES) or bool(_REQUIREMENTS_FILE.fullmatch(file.name))
 
 
 def _is_manifest(file):
@@ -273,7 +277,8 @@ def _pyproject(found, file, toml, pinned):
 
     requires = project.get("requires-python")
     if isinstance(requires, str) and requires.strip():
-        found.add("runtime", f"python{requires}", file, toml.key("project", "requires-python"))
+        line = toml.key("project", "requires-python")
+        _runtime(found, requires, file, line)
         pinned = True
 
     def requirements(table, items):
@@ -306,7 +311,7 @@ def _pyproject(found, file, toml, pinned):
                     runtime.append((name, file, line))
             elif isinstance(version, str):
                 separator = "==" if version[:1].isdigit() else ""
-                found.add("runtime", f"python{separator}{version}", file, line)
+                _runtime(found, separator + version, file, line)
                 pinned = True
 
     if not pinned:
@@ -321,9 +326,17 @@ def _pyproject(found, file, toml, pinned):
     return runtime
 
 
+def _runtime(found, version, file, line):
+    """Record the version of Python, unless the text is something else."""
+    if _VERSION_RANGE.fullmatch(version):
+        found.add("runtime", f"python{version}", file, line)
+    else:
+        found.unknown("runtime", file, line)
+
+
 def _requirements(found, file, data):
     names = []
-    for number, line in enumerate(data.decode("utf-8-sig", "replace").splitlines(), 1):
+    for number, line in enumerate(data.decode("utf-8-sig", "replace").split("\n"), 1):
         text = re.split(r"(?:^|\s)#", line, maxsplit=1)[0].strip().rstrip("\\").strip()
         if text and not text.startswith("--") and not re.match(r"-[rcif]\b", text):
             names.append((_requirement(found, text, file, number), file, number))
@@ -368,14 +381,15 @@ class _Toml:
         self.data = {}
         text = data.decode("utf-8-sig", "replace")
         try:
+            data.decode("utf-8")
             self.data = tomllib.loads(text)
         except (ValueError, RecursionError) as error:
             match = re.search(r"at line (\d+)", str(error))
             self.error_line = int(match[1]) if match else 1
         self.lines = []  # (number, table, text)
         table = ""
-        for number, line in enumerate(text.splitlines(), 1):
-            header = _TABLE.fullmatch(line)
+        for number, line in enumerate(text.split("\n"), 1):
+            header = _TABLE.fullmatch(line.strip())
             if header:
                 table = re.sub(r"[\"' ]", "", header[1])
             elif not line.lstrip().startswith("#"):
@@ -422,6 +436,10 @@ class _Module:
         self.imports = {}  # local name -> (folder of a relative import or None, dotted parts)
         self.packages = {}  # top package -> line of its first import
         self.constants = {}
+        self.bindings = _bindings(self.nodes)
+        # Imported names that a parameter or an assignment also uses: which one applies depends
+        # on the scope, so nothing is concluded from them. `name = None` is a failed import.
+        self.shadowed = {name for name, places in self.bindings.items() if "other" in places}
         for node in self.nodes:
             if isinstance(node, ast.Import):
                 for alias in node.names:
@@ -436,9 +454,9 @@ class _Module:
         for node in tree.body:
             if isinstance(node, (ast.Assign, ast.AnnAssign)):
                 for name in _targets(node):
-                    # Assigned twice: which value applies is only known at run time.
-                    value = None if name in self.constants else self.text(node.value)
-                    self.constants[name] = value
+                    # Bound anywhere else: which value applies is only known at run time.
+                    if len(self.bindings[name]) == 1:
+                        self.constants[name] = self.text(node.value)
 
     def _package(self, name, line):
         self.packages[name] = min(line, self.packages.get(name, line))
@@ -488,6 +506,35 @@ class _Module:
         return "" if folder is not None else ".".join((*target, *parts[1:]))
 
 
+NAMED = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
+NAMED += (ast.ExceptHandler, ast.MatchAs, ast.MatchStar)
+
+
+def _bindings(nodes):
+    """Map each name to what gives it a value, in any scope: "import", "none" or "other"."""
+    found = {}
+    nothing = set()
+    for node in nodes:
+        if isinstance(node, ast.Assign) and isinstance(node.value, ast.Constant):
+            if node.value.value is None:
+                nothing.update(id(target) for target in node.targets)
+    for node in nodes:
+        names, kind = (), "other"
+        if isinstance(node, ast.Name) and not isinstance(node.ctx, ast.Load):
+            names, kind = (node.id,), "none" if id(node) in nothing else "other"
+        elif isinstance(node, ast.arg):
+            names = (node.arg,)
+        elif isinstance(node, ast.alias):
+            names, kind = (node.asname or node.name.split(".")[0],), "import"
+        elif isinstance(node, NAMED):
+            names = (node.name,)
+        elif isinstance(node, ast.MatchMapping):
+            names = (node.rest,)
+        for name in names:
+            found.setdefault(name, []).append(kind)
+    return found
+
+
 def _targets(node):
     targets = node.targets if isinstance(node, ast.Assign) else [node.target]
     return [target.id for target in targets if isinstance(target, ast.Name)]
@@ -515,6 +562,10 @@ def _env_vars(found, module):
         else:
             found.unknown("env_var", module.file, line)
 
+    def is_shadowed(node):
+        parts = _parts(node)
+        return bool(parts) and parts[0] in module.shadowed
+
     for name, line in _settings(module):
         add(name, line)
     for node in module.nodes:
@@ -522,17 +573,18 @@ def _env_vars(found, module):
             called = module.dotted(node.func)
             if called in ENV_CALLS:
                 argument = _argument(node, 0, "key")
-                add(module.text(argument), node.lineno)
+                add(None if is_shadowed(node.func) else module.text(argument), node.lineno)
             elif called in ENV_UNREAD_CALLS:
                 add(None, node.lineno)
         elif isinstance(node, ast.Subscript):
             if isinstance(node.ctx, ast.Load) and module.dotted(node.value) == "os.environ":
-                add(module.text(node.slice), node.lineno)
+                add(None if is_shadowed(node.value) else module.text(node.slice), node.lineno)
         elif isinstance(node, ast.Compare) and (
             isinstance(node.ops[0], (ast.In, ast.NotIn))
             and module.dotted(node.comparators[0]) == "os.environ"
         ):
-            add(module.text(node.left), node.lineno)
+            shadowed = is_shadowed(node.comparators[0])
+            add(None if shadowed else module.text(node.left), node.lineno)
 
 
 def _settings(module):
@@ -643,6 +695,7 @@ class _Routes:
                 self.by_name.setdefault(module.path[-1], []).append(module)
         self.routers = {}  # (file, name) -> (serves on its own, prefix or None if unknown)
         self.included = {}  # (file, name) -> [(parent or None, prefix or None, replaces its own)]
+        self.ambiguous = set()
         self.known = {}
         for module in modules:
             self._find_routers(module)
@@ -661,6 +714,7 @@ class _Routes:
             self._django(found, module)
 
     def _find_routers(self, module):
+        created = {}
         for node in module.nodes:
             if not isinstance(node, (ast.Assign, ast.AnnAssign)):
                 continue
@@ -676,6 +730,10 @@ class _Routes:
                 if self.routers.get(key, (serves, prefix)) != (serves, prefix):
                     prefix = None  # two objects with one name
                 self.routers[key] = (serves, prefix)
+                created[target] = created.get(target, 0) + 1
+        for name, count in created.items():
+            if count != len(module.bindings[name]):
+                self.ambiguous.add((module.file, name))  # also a parameter, or wrapped
 
     def _prefix(self, module, call, name):
         if any(keyword.arg is None for keyword in call.keywords):  # **options
@@ -707,7 +765,7 @@ class _Routes:
             return None
         if len(parts) == 1 and (module.file, parts[0]) in self.routers:
             return (module.file, parts[0])
-        if parts[0] not in module.imports:
+        if parts[0] not in module.imports or parts[0] in module.shadowed:
             return None
         folder, target = module.imports[parts[0]]
         *path, name = (*target, *parts[1:])
@@ -732,7 +790,7 @@ class _Routes:
         """Every prefix under which a router is served. None stands for one that is unknown."""
         if key in self.known:
             return self.known[key]
-        if depth > MAX_DEPTH:
+        if depth > MAX_DEPTH or key in self.ambiguous:
             return {None}
         self.known[key] = {None}  # a router that includes itself
         serves, own = self.routers[key]

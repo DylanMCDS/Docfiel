@@ -1,3 +1,4 @@
+import time
 from pathlib import Path
 
 import pytest
@@ -255,6 +256,76 @@ def test_a_broken_file_does_not_stop_the_scan(project):
     assert project("env_var", files) == {("GOOD", "good.py", 2)}
     assert project("language", {}) == {("python", "pyproject.toml", 1), (None, "old.py", 2)}
     assert project("dependency", {}) == {(None, "pyproject.toml", 1)}
+
+
+@pytest.mark.parametrize(
+    "code",
+    [
+        "KEY = 'A'\ndef env(KEY):\n    return os.getenv(KEY)\n",
+        "KEY = 'A'\nif os.name == 'nt':\n    KEY = 'B'\nos.getenv(KEY)\n",
+        "KEY = 'A'\nKEY += '_B'\nos.getenv(KEY)\n",
+        "KEY = 'A'\ntry:\n    from local import KEY\nexcept ImportError: ...\nos.getenv(KEY)\n",
+        "KEY = 'A'\nfor KEY in names: ...\nos.getenv(KEY)\n",
+        "from os import environ\ndef app(environ, start):\n    environ.get('PATH_INFO')\n",
+    ],
+)
+def test_a_name_with_two_meanings_gives_no_variable(project, code):
+    values = {value for value, _, _ in project("env_var", {"a.py": "import os\n" + code})}
+    assert values == {None}
+
+
+AMBIGUOUS_PREFIX = (
+    "P = '/api'\nP += '/v1'\napp = FastAPI()\nr = APIRouter(prefix=P)\n"
+    "app.include_router(r)\n@r.get('/x')\ndef x(): ...\n"
+)
+AMBIGUOUS_APP = "app = FastAPI()\ndef register(app):\n    @app.get('/x')\n    def x(): ...\n"
+
+
+@pytest.mark.parametrize("code", [AMBIGUOUS_PREFIX, AMBIGUOUS_APP])
+def test_a_name_with_two_meanings_gives_no_route(project, code):
+    code = "from fastapi import APIRouter, FastAPI\n" + code
+    assert {value for value, _, _ in project("route", {"a.py": code})} == {None}
+
+
+def test_a_fallback_import_keeps_its_meaning(project):
+    code = (
+        "try:\n    from os import getenv\nexcept ImportError:\n    getenv = None\n"
+        "def f():\n    from os import getenv\n    getenv('X')\n"
+    )
+    assert project("env_var", {"a.py": code}) == {("X", "a.py", 7)}
+
+
+def test_only_known_names_in_a_requirements_folder_are_requirements(project):
+    files = {"requirements/base.txt": "flask\n", "docs/requirements/notes.txt": "Overview\n"}
+    assert project("dependency", files) == {("flask", "requirements/base.txt", 1)}
+
+
+def test_a_version_that_is_not_a_version_is_not_copied(project):
+    files = {"pyproject.toml": "[project]\nname = 'x'\nrequires-python = 'ask the team: now'\n"}
+    assert project("runtime", files) == {(None, "pyproject.toml", 3)}
+
+
+def test_a_manifest_that_is_not_utf8_is_not_read(tmp_path):
+    (tmp_path / "pyproject.toml").write_bytes(b"[project]\nrequires-python = '>=3.\xff'\n")
+    assert found(facts_of(tmp_path, "dependency")) == {(None, "pyproject.toml", 1)}
+    assert found(facts_of(tmp_path, "runtime")) == set()
+
+
+SPACES = " " * 20_000
+
+
+@pytest.mark.parametrize(
+    ("name", "text"),
+    [
+        ("pyproject.toml", f'[project]\ndescription = """\n[{SPACES}\n"""\n'),
+        ("requirements.txt", f"flask{SPACES}?\n"),
+    ],
+    ids=["toml", "requirements"],
+)
+def test_long_runs_of_spaces_do_not_hang_the_scan(project, name, text):
+    start = time.perf_counter()
+    project("dependency", {name: text})
+    assert time.perf_counter() - start < 1
 
 
 def test_says_nothing_about_a_repo_without_python(project):
