@@ -1,0 +1,27 @@
+name: tests
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --locked
+      - run: uv run ruff check .
+      - run: uv run pytest -q
+      - name: An old Python gets a clear message
+        run: |
+          code=0
+          uv run --no-project --python 3.9 python plugin/scripts/run.py --help 2>old.txt || code=$?
+          cat old.txt
+          test "$code" = 2
+          grep -q "Install Python 3.11" old.txt

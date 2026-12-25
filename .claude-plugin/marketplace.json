@@ -1,0 +1,12 @@
+{
+  "name": "docfiel",
+  "description": "Marketplace of the Docfiel plugin.",
+  "owner": { "name": "DylanMCDS" },
+  "plugins": [
+    {
+      "name": "docfiel",
+      "source": "./plugin",
+      "description": "Documents a repository to one standard and checks with code what the documentation claims."
+    }
+  ]
+}
