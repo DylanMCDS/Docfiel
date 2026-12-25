@@ -515,9 +515,9 @@ def _bindings(nodes):
     found = {}
     nothing = set()
     for node in nodes:
-        if isinstance(node, ast.Assign) and isinstance(node.value, ast.Constant):
-            if node.value.value is None:
-                nothing.update(id(target) for target in node.targets)
+        is_constant = isinstance(node, ast.Assign) and isinstance(node.value, ast.Constant)
+        if is_constant and node.value.value is None:
+            nothing.update(id(target) for target in node.targets)
     for node in nodes:
         names, kind = (), "other"
         if isinstance(node, ast.Name) and not isinstance(node.ctx, ast.Load):
