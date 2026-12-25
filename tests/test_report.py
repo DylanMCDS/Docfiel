@@ -197,3 +197,39 @@ def test_exits_2_when_the_findings_cannot_be_read(tmp_path, capsys, content):
 
     assert (code, missing) == (2, 2)
     assert "docfiel:" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    ("language", "wrong"), [("en", "Nothing was checked"), ("es", "No se comprob")]
+)
+def test_when_every_claim_fails_it_does_not_say_that_nothing_was_checked(
+    write, language, wrong
+):
+    assert wrong not in write([FINDINGS[1]], None, "--language", language)
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://ana:hunter2@example.com/a",
+        "https://hunter2@example.com/a",
+        "https://example.com/a?x=1&access_token=hunter2",
+        "https://example.com/a?api_key=hunter2&x=1",
+        "https://example.com/a?X-Amz-Signature=hunter2",
+    ],
+)
+def test_hides_the_credentials_of_a_link(write, tmp_path, url):
+    (tmp_path / "notes.md").write_text(f"See {url}\n")
+    link = Finding(
+        "claims",
+        "warning",
+        "README.md",
+        1,
+        f"External link not checked: {url}",
+        "unverifiable",
+    )
+
+    text = write([link], None, "--notes", str(tmp_path / "notes.md"))
+
+    assert "hunter2" not in text
+    assert text.count("example.com/a") == 2

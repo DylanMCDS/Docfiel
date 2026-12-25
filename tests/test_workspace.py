@@ -3,7 +3,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
-from docfiel import workspace
+from docfiel import scan, workspace
 from docfiel.model import Finding, dumps
 
 # Built in pieces so that no secret scanner takes it for a real one.
@@ -335,3 +335,82 @@ def test_the_environment_of_another_git_command_does_not_redirect_it(
 
     assert code == 0
     assert (Path(created["path"]) / "app.py").is_file()
+
+
+def test_hides_what_a_real_scan_finds(repo, tmp_path, capsys):
+    (repo / "config.py").write_text(f'TOKEN = "{FAKE_TOKEN}"\n')
+    (repo / ".env").write_text("A=1\n")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", "secrets")
+    _, created, _ = run(capsys, "create", "--root", repo)
+    space, out = Path(created["path"]), tmp_path / "facts.json"
+
+    assert scan.main(["--root", str(space), "--out", str(out)]) == 0
+    code, hidden, _ = run(capsys, "hide", "--root", space, "--scan", out)
+    (space / "README.md").write_text("# New\n")
+    committed, _, _ = run(
+        capsys, "commit", "--root", space, "--message", "docs: x", "README.md"
+    )
+
+    assert (code, committed) == (0, 0)
+    assert hidden["hidden"] == [".env", "config.py"]
+    assert not (space / "config.py").exists()
+    assert not (space / ".env").exists()
+    assert git(space, "show", "--name-status", "--format=", "HEAD") == "M\tREADME.md"
+
+
+@pytest.fixture
+def ignoring(repo, capsys):
+    """A worktree of a repository that ignores docs/."""
+    (repo / ".gitignore").write_text("docs/\n")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", "ignore")
+    _, created, _ = run(capsys, "create", "--root", repo)
+    space = Path(created["path"])
+    (space / "docs").mkdir()
+    (space / "docs/guide.md").write_text("# Guide\n")
+    return space
+
+
+def test_does_not_lose_a_document_that_git_ignores(ignoring, capsys):
+    committed, _, reason = run(
+        capsys, "commit", "--root", ignoring, "--message", "docs: x", "docs/guide.md"
+    )
+    removed, _, pending = run(capsys, "remove", "--root", ignoring)
+
+    assert (committed, removed) == (2, 2)
+    assert "docs/guide.md" in reason
+    assert "ignore" in reason
+    assert "docs/" in pending
+    assert (ignoring / "docs/guide.md").read_text() == "# Guide\n"
+
+
+def test_does_not_hide_a_file_that_no_commit_can_give_back(ignoring, capsys):
+    code, _, error = hide(capsys, ignoring, "docs/guide.md")
+
+    assert code == 2
+    assert "docs/guide.md" in error
+    assert (ignoring / "docs/guide.md").exists()
+
+
+def test_does_not_delete_a_hidden_file_that_was_written_again(space, capsys):
+    hide(capsys, space, "config.py")
+    (space / "config.py").write_text("TOKEN = 3\n")
+
+    code, _, _ = hide(capsys, space, "config.py")
+
+    assert code == 2
+    assert (space / "config.py").read_text() == "TOKEN = 3\n"
+
+
+def test_a_commit_that_is_refused_leaves_nothing_staged(space, capsys):
+    (space / "README.md").write_text("# New\n")
+    (space / "app.py").write_text("print('v3')\n")
+    git(space, "add", "app.py")
+
+    code, _, _ = run(
+        capsys, "commit", "--root", space, "--message", "docs: x", "README.md"
+    )
+
+    assert code == 2
+    assert git(space, "diff", "--cached", "--name-only") == "app.py"

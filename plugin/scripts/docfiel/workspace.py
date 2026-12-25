@@ -87,14 +87,16 @@ def hide(root, scan):
     state = _load(root)
     files = sorted({finding.file for finding in scan if finding.check == "secrets"})
     paths = [(name, inside(root, name)) for name in files]
-    # Only what a commit can give back is deleted.
-    changed = set(_changed(root)) - set(state["hidden"])
-    for name in files:
-        if name in changed:
-            raise WorkspaceError(
-                f"{name} has changes that are not committed: it was not hidden"
-            )
     hidden = [name for name, path in paths if path.is_file()]
+    # Only what a commit can give back is deleted.
+    saved = _names(root, "ls-tree", "-r", "--name-only", "-z", "HEAD") - set(
+        _changed(root)
+    )
+    for name in hidden:
+        if name not in saved:
+            raise WorkspaceError(
+                f"{name} is not committed as it is now: it was not hidden"
+            )
     state["hidden"] = sorted({*state["hidden"], *hidden})
     _save(root, state)
     for name in hidden:
@@ -135,26 +137,52 @@ def commit(root, message, files):
             raise WorkspaceError(
                 f"{name}:{secret.line} has a possible secret ({secret.kind})"
             )
-    _git(root, "add", "--", *files)
-    staged = _git(root, "diff", "--cached", "--name-only", "-z").split("\0")
-    extra = sorted(
-        set(staged) - {""} - {PurePosixPath(name).as_posix() for name in files}
+    ignored = _names(
+        root,
+        "ls-files",
+        "--others",
+        "--ignored",
+        "--exclude-standard",
+        "-z",
+        "--",
+        *files,
     )
-    if extra:
+    if ignored:
         raise WorkspaceError(
-            f"other files are staged in the worktree: {', '.join(extra)}"
+            f"the repository ignores {_listed(ignored)}: a person must decide"
         )
-    if staged == [""]:
-        raise WorkspaceError("there are no changes to commit in those files")
-    _git(root, "commit", "--quiet", "--message", message)
+    try:
+        _git(root, "add", "--", *files)
+        staged = _names(root, "diff", "--cached", "--name-only", "-z")
+        extra = staged - {PurePosixPath(name).as_posix() for name in files}
+        if extra:
+            raise WorkspaceError(
+                f"other files are staged in the worktree: {_listed(extra)}"
+            )
+        if not staged:
+            raise WorkspaceError("there are no changes to commit in those files")
+        _git(root, "commit", "--quiet", "--message", message)
+    except WorkspaceError:
+        _git(root, "reset", "--quiet", "HEAD", "--", *files)
+        raise
     return {"branch": state["branch"], "commit": _git(root, "rev-parse", "HEAD")}
 
 
 def remove(root):
     state = _load(root)
-    pending = sorted(set(_changed(root)) - set(state["hidden"]))
+    # Git would delete the ignored files without a warning.
+    pending = set(_changed(root)) - set(state["hidden"])
+    pending |= _names(
+        root,
+        "ls-files",
+        "--others",
+        "--ignored",
+        "--exclude-standard",
+        "--directory",
+        "-z",
+    )
     if pending:
-        raise WorkspaceError(f"these files are not committed: {', '.join(pending)}")
+        raise WorkspaceError(f"these files are not committed: {_listed(pending)}")
     restore(root)
     main = Path(_git(root, "rev-parse", "--path-format=absolute", "--git-common-dir"))
     _git(main, "worktree", "remove", str(Path(root).resolve()))
@@ -199,6 +227,17 @@ def main(argv):
         return 2
     print(json.dumps(result, ensure_ascii=False, indent=2))
     return 0
+
+
+def _names(root, *args):
+    """The names that a Git command lists with -z."""
+    return set(_git(root, *args, strip=False).split("\0")) - {""}
+
+
+def _listed(names):
+    names = sorted(names)
+    rest = f" and {len(names) - 10} more" if len(names) > 10 else ""
+    return ", ".join(names[:10]) + rest
 
 
 def _changed(root):

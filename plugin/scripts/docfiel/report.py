@@ -22,7 +22,7 @@ TEXTS = {
         "pending_none": "Nothing is pending.",
         "exists": "Exists",
         "exists_why": "Checked with code: it exists in the repository. It was not executed.",
-        "exists_none": "Nothing was checked.",
+        "exists_none": "No claim was confirmed.",
         "executed": "Executed",
         "executed_why": "It was executed, and this was the result.",
         "executed_none": "Nothing was executed.",
@@ -54,7 +54,7 @@ TEXTS = {
         "pending_none": "No queda nada pendiente.",
         "exists": "Existe",
         "exists_why": "Comprobado con código: existe en el repositorio. No se ejecutó.",
-        "exists_none": "No se comprobó nada.",
+        "exists_none": "No se confirmó ninguna afirmación.",
         "executed": "Se ejecutó",
         "executed_why": "Se ejecutó, y este fue el resultado.",
         "executed_none": "No se ejecutó nada.",
@@ -80,6 +80,13 @@ TEXTS = {
         "visual_no": "sin revisión visual",
     },
 }
+
+# In a link, what is before the @ and the parameters that give access.
+_URL_USER = re.compile(r"://[^\s/]{1,500}@")
+_URL_SECRET = re.compile(
+    r"([?&#;][\w.-]{0,40}(?:token|key|secret|pass|pwd|sig|auth|code|session)[\w.-]{0,40}=)[^\s&#)]+",
+    re.IGNORECASE,
+)
 
 
 def render(
@@ -228,7 +235,8 @@ def _mask(value):
     """The last barrier: no message should bring a secret, and none leaves if it does."""
     for secret in find_secrets("report.md", value):
         value = value.replace(secret.value, "\u2026")
-    return value
+    value = _URL_USER.sub("://\u2026@", value)
+    return _URL_SECRET.sub("\\1\u2026", value)
 
 
 def _duration(seconds):
