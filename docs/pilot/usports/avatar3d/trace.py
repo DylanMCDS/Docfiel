@@ -9,7 +9,7 @@ import cv2
 import numpy as np
 from playwright.sync_api import sync_playwright
 
-out, who = Path(sys.argv[1]).resolve(), (sys.argv[2:] or ["curly"])[0]
+out, who = Path(sys.argv[1]).resolve(), (sys.argv[2:] or ["default"])[0]
 H, PERIOD, UNIQUE, COLORS = 1400, .66, 6, 22
 PX = 560 / H  # la imagen mide 560 unidades de alto en el SVG
 (out / "h.html").write_text('<body><script src="av.js"></script>')
@@ -20,7 +20,7 @@ with sync_playwright() as p:
     pg.wait_for_function("window.ready", timeout=15000)
     # De la mano (fase .5) al suelo (fase 1); la vuelta es la misma serie al revés.
     ts = [PERIOD * (.5 + .5 * i / (UNIQUE - 1)) for i in range(UNIQUE)]
-    raw = [pg.evaluate("a => shot(...a)", [who, t, .06, H]) for t in ts]
+    raw = [pg.evaluate("a => shot(...a)", [who, t, 0, H]) for t in ts]
     b.close()
 imgs = [cv2.imdecode(np.frombuffer(base64.b64decode(r.split(",")[1]), np.uint8), cv2.IMREAD_UNCHANGED) for r in raw]
 

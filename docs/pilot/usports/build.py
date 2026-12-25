@@ -126,7 +126,7 @@ def fichaje(t, dark, big, body):
     """A + C con el avatar 3D de USports: el QR forma su silueta y el escaneo lo revela botando el balón."""
     av = json.loads((OUT / "avatar3d" / "avatar.json").read_text())
     G, c, ox, oy = 37, 12, 678, 36
-    k, ax, ay = .95, 900 - 210 * .95, -3  # escala y posición del avatar: los pies caen en el círculo
+    k, ax, ay = .95, 900 - 224 * .95, 3  # escala y posición del avatar: los pies caen en el círculo
     rnd = random.Random(7)
 
     def inside(x, y):
@@ -189,7 +189,7 @@ def fichaje(t, dark, big, body):
 <path d="{big.path('USPORTS', 60, 290, big.fit('USPORTS', 540))}" fill="{t['text']}"/>
 <g fill="{t['text']}"><path d="{body.path('Scan in.', 64, 366, 46)}"/><path d="{body.path('Play as your avatar.', 64, 424, 46)}"/></g>
 <g clip-path="url(#below)"><g class="mos" fill="{t['text']}" opacity="0">{mods}</g></g>
-<g class="show"><g clip-path="url(#scan)"><g {place} stroke-width="11" stroke-linejoin="round">{figure}</g></g></g>
+<g class="show"><g clip-path="url(#scan)"><g {place} stroke-width="5" stroke-linejoin="round">{figure}</g></g></g>
 <g class="beam" opacity="0"><rect x="660" y="27" width="480" height="6" rx="3" fill="{t['accent']}"/></g>"""
     return svg("USports", "The modules of a QR code rearrange into a player, and a scan line turns that player into a 3D avatar dribbling a basketball.", css, b, t, defs)
 
