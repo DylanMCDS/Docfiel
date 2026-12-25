@@ -18,6 +18,7 @@ MIN_CONTRAST, MIN_CONTRAST_LARGE = 4.5, 3.0  # WCAG 2 AA
 PAGE = {"light": "#ffffff", "dark": "#0d1117"}  # GitHub behind a transparent image
 
 SVG = "{http://www.w3.org/2000/svg}"
+HTML = "{http://www.w3.org/1999/xhtml}"
 _ACTIVE = {
     "script",
     "foreignobject",
@@ -48,6 +49,14 @@ _CSS_ESCAPE = re.compile(r"\\(?:([0-9a-f]{1,6})\s?|(.)|\n)", re.IGNORECASE)
 # A string, closed or not, or a comment: whichever starts first hides the other.
 _CSS_OPAQUE = re.compile(
     r"\"(?:\\.|[^\"\\\n])*+\"?|'(?:\\.|[^'\\\n])*+'?|/\*.*?(?:\*/|\Z)", re.DOTALL
+)
+
+# Code and comments: whichever opens first hides what is inside of it.
+_HIDDEN = re.compile(
+    r"^[ \t]*(?:>[ \t]*)?(`{3,}+|~{3,}+)[^`\n]*$.*?(?:^[ \t>]*\1[`~]*[ \t]*$|\Z)"
+    r"|<!--.*?(?:-->|\Z)"
+    r"|(?<!`)(`{1,3})(?!`)[^`\n]++\2(?!`)",
+    re.MULTILINE | re.DOTALL,
 )
 
 
@@ -157,14 +166,7 @@ def _without_examples(text):
     def blank(match):
         return re.sub(r"[^\n]", " ", match[0])
 
-    text = re.sub(
-        r"^ {0,3}(`{3,}|~{3,}).*?(?:^ {0,3}\1[`~]*\s*?$|\Z)",
-        blank,
-        text,
-        flags=re.MULTILINE | re.DOTALL,
-    )
-    text = re.sub(r"<!--.*?(?:-->|\Z)", blank, text, flags=re.DOTALL)
-    return re.sub(r"(?<!`)(`{1,3})(?!`)[^`\n]+\1(?!`)", blank, text)
+    return _HIDDEN.sub(blank, text)
 
 
 def _images(text):
@@ -296,7 +298,9 @@ def _parse(data):
 def _active_content(elements):
     for element in elements:
         name = _name(element)
-        if name in _ACTIVE:
+        if element.tag.startswith(HTML):
+            yield f"The SVG can run a script or load a page: it has the HTML element <{name}>."
+        elif name in _ACTIVE:
             yield f"The SVG can run a script or load a page: it has <{name}>."
         for key, value in element.attrib.items():
             if _local(key).startswith("on"):

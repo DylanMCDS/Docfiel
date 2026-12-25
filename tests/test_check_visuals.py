@@ -359,3 +359,32 @@ def test_many_properties_on_many_elements_do_not_block_the_check(root):
     with_svg(root, inside("<style>*{" + properties + "}</style>" + "<g/>" * 20_000))
 
     assert time.process_time() - start < 2
+
+
+@pytest.mark.parametrize(
+    "element",
+    [
+        'img srcset="https://example.com/a 1x"',
+        'video poster="https://example.com/a"',
+        "p",
+    ],
+)
+def test_rejects_html_elements_inside_the_svg(root, element):
+    extra = f'<{element} xmlns="http://www.w3.org/1999/xhtml"/>'
+
+    assert "HTML" in with_svg(root, inside(extra))
+
+
+@pytest.mark.parametrize(
+    "before",
+    [
+        "<!-- draft\nFENCE\n-->\n",
+        "FENCE\n<!--\nFENCE\n",
+        "Write `<!--` first.\n",
+        "~~~\nFENCE\n~~~\n",
+    ],
+)
+def test_code_and_comments_do_not_hide_what_follows(root, before):
+    text = before.replace("FENCE", "`" * 3) + '\n<img alt="x" src="nope.svg">\n'
+
+    assert len(problems(root, text)) == 1
