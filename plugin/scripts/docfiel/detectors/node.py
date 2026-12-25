@@ -213,7 +213,7 @@ _TOKENS = re.compile(
     r"""|(?P<comment>(?<!:)//[^\n]*|/\*.*?\*/)""",
     re.DOTALL,
 )
-_LITERAL = re.compile(r"""\s*(?:"([^"\\\n]*)"|'([^'\\\n]*)'|`([^`\\$]*)`)""")
+_LITERAL = re.compile(r"""\s*(?:"([^"\\\n]*)"|'([^'\\\n]*)'|`([^`\\$]*)`)(?!\s*[+.])""")
 
 
 def _blank(text):
@@ -272,7 +272,7 @@ _ENV_READ = re.compile(
 )
 # "env = process.env", with or without a type, and "env: NodeJS.ProcessEnv".
 _ENV_ALIAS = re.compile(
-    rf"\b(\w+)\s*(?::[^=;(){{}}]+)?=\s*{_ENV_OBJECT}(?!\s*\??[.\[])"
+    rf"\b(\w+)\s*(?::(?:[^=;(){{}},<>\n]|<[^=;(){{}}<>]*>)+)?=\s*({_ENV_OBJECT})(?!\s*\??[.\[])"
     r"|\b(\w+)\s*\??:\s*NodeJS\.ProcessEnv\b"
 )
 
@@ -281,22 +281,28 @@ def _env_vars(source):
     code = source.code
     facts = []
 
-    def add(name, position):
-        if name not in VITE_BUILT_IN or not code.startswith("import", position):
+    def add(name, position, vite):
+        if not vite or name not in VITE_BUILT_IN:
             valid = name is not None and re.fullmatch(_ENV_NAME, name)
             facts.append(source.fact("env_var", name if valid else None, position))
 
     for match in _ENV_READ.finditer(code):
-        add(source.literal(match.end()) if match[2] else match[1], match.start())
-    aliases = {match[1] or match[2] for match in _ENV_ALIAS.finditer(code)}
+        name = source.literal(match.end()) if match[2] else match[1]
+        add(name, match.start(), match[0].startswith("import"))
+    # Each name that holds the environment, and whether it is the one of Vite.
+    aliases = {
+        match[1] or match[3]: (match[2] or "").startswith("import")
+        for match in _ENV_ALIAS.finditer(code)
+    }
     owners = "|".join([_ENV_OBJECT, *(rf"\b{alias}\b" for alias in sorted(aliases))])
-    for match in re.finditer(rf"\{{([^{{}}]*)\}}\s*=\s*(?:{owners})(?!\s*\??[.\[])", code):
+    for match in re.finditer(rf"\{{([^{{}}]*)\}}\s*=\s*({owners})(?!\s*\??[.\[])", code):
+        vite = aliases.get(match[2], match[2].startswith("import"))
         for item in re.finditer(rf"(?:^|,)\s*({_ENV_NAME})", match[1]):
-            add(item[1], match.start(1) + item.start(1))
-    for alias in aliases:
+            add(item[1], match.start(1) + item.start(1), vite)
+    for alias, vite in aliases.items():
         # Upper case only: the name may also belong to another object in the same file.
         for match in re.finditer(rf"(?<![\w$.]){alias}\??\.([A-Z_][A-Z0-9_]*)\b", code):
-            add(match[1], match.start())
+            add(match[1], match.start(), vite)
     return facts
 
 
@@ -363,8 +369,8 @@ def _exports(source):
         yield match[1], match.start()
     for match in _EXPORT_LIST.finditer(source.code):
         for item in re.finditer(r"[^,]+", match[1]):
-            # The public name is the last word: "GET", "run as GET", "GET: run" takes the first.
-            name = item[0].split(":")[0].split()
+            # The public name comes last: "GET", "run as GET", "run: GET", "run: GET = fallback".
+            name = item[0].split("=")[0].split(":")[-1].split()
             if name:
                 yield name[-1], match.start(1) + item.start()
 
@@ -373,7 +379,7 @@ def _exports(source):
 
 _IMPORTS_EXPRESS = re.compile(r"""(?:\bfrom\s*|\brequire\s*\(\s*)["']express["']""")
 _CREATED = re.compile(
-    r"\b(?:const|let|var)\s+(\w+)\s*(?::\s*[\w.]+\s*)?=\s*(?:express\s*\.\s*)?(express|Router)\s*\("
+    r"\b(\w+)\s*(?::\s*[\w.]+\s*)?=\s*(?:express\s*\.\s*)?(express|Router)\s*\("
 )
 _PARAMETER = re.compile(r"[(,]\s*(\w+)\s*:\s*(?:express\.)?(Express|Application|Router)\b")
 _IMPORT = re.compile(r"\bimport\s+(?!type\b)([^;'\"]+?)\s*from\s*(?=[\"'])")
@@ -461,16 +467,11 @@ def _find_mounts(module, modules):
             first = re.match(r"\s*(?:([\"'`])|(\w+)\s*(?:,|$))", arguments)
             prefix = source.literal(start)
             if prefix is None and first and first[2]:
-                known = first[2] in module.routers or first[2] in module.imports
-                prefix = "" if known else None
+                prefix = "" if _router_named(module, first[2], modules) else None
             elif prefix is None and re.match(r"\s*(?:require|\w+(?:\.\w+)*)\s*\(", arguments):
                 prefix = ""  # a middleware or a router, not a path
             targets = [
-                _exported(module, *module.imports[word], modules)
-                if word in module.imports
-                else (module, word)
-                for word in re.findall(r"\b\w+\b", arguments)
-                if word in module.imports or word in module.routers
+                _router_named(module, word, modules) for word in re.findall(r"\w+", arguments)
             ]
             for call in re.finditer(r"\brequire\s*\(\s*", arguments):
                 path = source.literal(start + call.end())
@@ -479,6 +480,13 @@ def _find_mounts(module, modules):
             for target in targets:
                 if target:
                     target[0].mounts.setdefault(target[1], []).append((module, parent, prefix))
+
+
+def _router_named(module, name, modules):
+    """The router that a name of this module stands for: (module, name), or None."""
+    if name in module.routers:
+        return module, name
+    return _exported(module, *module.imports[name], modules) if name in module.imports else None
 
 
 def _exported(module, target, name, modules):

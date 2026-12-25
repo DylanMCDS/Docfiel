@@ -235,3 +235,100 @@ def test_finds_variables_read_through_another_name(project):
         ("FROM_PARAMETER", "c.ts", 1),
         ("UNPACKED", "e.ts", 3),
     }
+
+
+def test_an_alias_is_the_parameter_that_receives_the_environment(project):
+    facts = project(
+        **{
+            "a.ts": "export function auth(jar: CookieJar, env: Env = process.env) {\n"
+            "  return [jar.SIZE, env.AUTH_KEY];\n}\n",
+            "b.ts": "export const read = (\n"
+            "  jar: CookieJar,\n"
+            "  env: Record<string, string | undefined> = process.env,\n"
+            ") => env.FROM_RECORD;\n",
+        }
+    )
+
+    assert found(facts, "env_var") == {("AUTH_KEY", "a.ts", 2), ("FROM_RECORD", "b.ts", 4)}
+
+
+def test_leaves_out_what_vite_defines_however_it_is_read(project):
+    facts = project(
+        **{
+            "a.ts": "const { DEV, VITE_A } = import.meta.env;\n",
+            "b.ts": "const env = import.meta.env;\nexport const x = [env.MODE, env.VITE_B];\n",
+            "c.ts": "export const mode = process.env.MODE;\n",
+        }
+    )
+
+    assert found(facts, "env_var") == {
+        ("VITE_A", "a.ts", 1),
+        ("VITE_B", "b.ts", 2),
+        ("MODE", "c.ts", 1),
+    }
+
+
+def test_does_not_take_a_piece_of_a_text_as_the_whole(project):
+    facts = project(
+        **{
+            "app.js": 'const express = require("express");\n'
+            "const app = express();\n"
+            'app.get("/api" + version, handler);\n'
+            'export const read = (n) => process.env["PREFIX_" + n];\n',
+        }
+    )
+
+    assert found(facts, "route") == {(None, "app.js", 3)}
+    assert found(facts, "env_var") == {(None, "app.js", 4)}
+
+
+def test_does_not_drop_a_mount_path_that_comes_from_a_constant(project):
+    facts = project(
+        **{
+            "app.js": 'import express from "express";\n'
+            'import { API } from "./config";\n'
+            'import users from "./users";\n'
+            "const app = express();\n"
+            "app.use(API, users);\n",
+            "config.js": 'export const API = "/api";\n',
+            "users.js": 'import { Router } from "express";\n'
+            "const router = Router();\n"
+            'router.get("/me", handler);\n'
+            "export default router;\n",
+        }
+    )
+
+    assert found(facts, "route") == {(None, "users.js", 3)}
+
+
+def test_finds_the_routes_of_an_express_app_inside_a_class(project):
+    facts = project(
+        **{
+            "server.ts": 'import express, { Router } from "express";\n'
+            "class Server {\n"
+            "  public app = express();\n"
+            "  private router: Router = Router();\n"
+            "  constructor() {\n"
+            '    this.router.get("/items", list);\n'
+            '    this.app.use("/api", this.router);\n'
+            '    this.app.get("/health", health);\n'
+            "  }\n"
+            "}\n",
+        }
+    )
+
+    assert found(facts, "route") == {
+        ("GET /api/items", "server.ts", 6),
+        ("GET /health", "server.ts", 8),
+    }
+
+
+def test_a_renamed_next_export_uses_its_public_name(project):
+    facts = project(
+        **{
+            "package.json": '{"dependencies": {"next": "16"}}',
+            "app/a/route.ts": "export const { handler: GET, POST: internal } = create();\n",
+        }
+    )
+
+    assert found(facts, "route") == {("GET /a", "app/a/route.ts", 1)}
