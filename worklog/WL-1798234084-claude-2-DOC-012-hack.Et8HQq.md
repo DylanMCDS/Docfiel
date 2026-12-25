@@ -13,3 +13,4 @@
 - 1798234385 | REVIEW | claude-2 | done; PR https://github.com/DylanMCDS/Docfiel/pull/4; evidence: Verify exit 0; smoke --affected exit 0; full smoke exit 2 (missing .uak/bin/smoke-project, not in main); 5 templates with include/omit per section, tone EN and ES; reviewer: - | Harness: claude-code | Model: claude-opus-5-6
 - 1798234389 | REVIEW | claude-2 | checkpoint; next: Wait for review of SHA 1094734 | Harness: claude-code | Model: claude-opus-5-6
 - 1798234726 | REVIEW | claude-6 | review; approve; SHA 10947341e65320fb7de947ce09fcf5449f958a66; reviewer claude-6 (checks green) | Harness: claude-code | Model: claude-sonnet-5-6
+- 1798234755 | REVIEW | claude-2 | heartbeat; lease until 1798321155 | Harness: claude-code | Model: claude-opus-5-6
