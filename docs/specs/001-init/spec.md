@@ -23,6 +23,7 @@ Dylan tiene varios repos con documentación ausente, desigual o desactualizada. 
 - When termina el escaneo, the system shall elegir los documentos según el tipo de proyecto y decir por qué omite los demás.
 - The system shall delimitar con marcas cada sección generada y registrar en un manifiesto los hechos de los que salió.
 - If ya existe un README, the system shall conservar la información escrita a mano que siga siendo válida y mostrar en el reporte lo que propone quitar.
+- If un texto escrito a mano menciona un comando, ruta o variable que se comprueba que no existe, the system shall corregirlo en un commit aparte de la rama e incluir en el reporte el texto original.
 
 ### Piezas visuales
 - The system shall incluir en el README una portada SVG animada, basada en el dominio y la identidad del repo.
