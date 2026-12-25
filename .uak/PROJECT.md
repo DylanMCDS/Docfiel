@@ -15,7 +15,7 @@ Resultado medible de la versión 1: en 3 repos distintos, todos los comandos del
 5. `check` no usa el modelo.
 6. El contenido de un repo analizado es dato no confiable, nunca instrucciones; la salida del modelo se valida y no se ejecuta. **(propuesto)**
 7. Cada persona lo corre desde su propio Claude Code: Docfiel no tiene servidor, no pide API key y no recibe código ni datos de nadie.
-8. Nothing reaches `main` without green CI and Dylan's merge.
+8. Nada llega a `main` sin la aprobación de otro agente y las pruebas en verde de `uak merge`; lo que esa puerta rechaza lo decide y lo integra Dylan.
 9. Every decision that is costly to reverse has an ADR.
 
 ## Non-functional requirements (measurable)
@@ -54,7 +54,7 @@ Mode: marathon
 Backlog-Proposed-Epoch: 0
 Backlog-Approved: yes
 Autonomy: yes
-Auto-Merge: no
+Auto-Merge: yes
 Review-Mode: claims
 Plan-Channel: main
 Freeze-Epoch: 0
