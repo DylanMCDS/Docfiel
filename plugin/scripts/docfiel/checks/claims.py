@@ -179,6 +179,14 @@ _FORGE_PAGE = re.compile(
     r"(?:\.\./)+(?:issues|pulls?|releases|actions|wiki|discussions|security|projects|compare|labels)\b"
 )
 
+# Code and comments: whichever opens first hides what is inside of it.
+_HIDDEN = re.compile(
+    r"^[ \t]*(?:>[ \t]*)?(`{3,}+|~{3,}+)[^`\n]*$.*?(?:^[ \t>]*\1[`~]*[ \t]*$|\Z)"
+    r"|<!--.*?(?:-->|\Z)"
+    r"|(?<!`)(`{1,3})(?!`)[^`\n]++\2(?!`)",
+    re.MULTILINE | re.DOTALL,
+)
+
 
 def check(root, docs, facts):
     """Yield one finding per claim of the documents."""
@@ -332,7 +340,7 @@ class _Document:
         self.repo = repo
         self.name = name
         self.folder = posixpath.dirname(name)
-        text = re.sub(r"<!--.*?(?:-->|\Z)", _blank, text, flags=re.DOTALL)
+        text = _HIDDEN.sub(_blank_comment, text)
         self.prose, self.blocks = _split_blocks(text)
         self.breaks = [match.start() for match in re.finditer("\n", text)]
 
@@ -473,9 +481,7 @@ class _LinkParser(HTMLParser):
 
 def _anchors(text):
     """The anchors GitHub gives to the headings of a document, and those written in HTML."""
-    prose, _ = _split_blocks(
-        re.sub(r"<!--.*?(?:-->|\Z)", _blank, text, flags=re.DOTALL)
-    )
+    prose, _ = _split_blocks(_HIDDEN.sub(_blank_comment, text))
     found, times = (
         set(re.findall(r"\b(?:id|name)=[\"']([^\"'\n]{1,300}+)[\"']", prose.lower())),
         {},
@@ -500,6 +506,10 @@ def _anchors(text):
 
 def _blank(match):
     return re.sub(r"[^\n]", " ", match[0])
+
+
+def _blank_comment(match):
+    return _blank(match) if match[0].startswith("<!--") else match[0]
 
 
 def _split_blocks(text):

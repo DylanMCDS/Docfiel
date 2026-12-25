@@ -332,3 +332,18 @@ def test_a_hostile_document_does_not_block_the_check(root, piece):
 
     assert isinstance(found, list)
     assert time.process_time() - start < 2
+
+
+@pytest.mark.parametrize(
+    "before",
+    [
+        "<!-- draft\nFENCE\n-->\n",
+        "FENCE\n<!--\nFENCE\n",
+        "Write `<!--` first.\n",
+        "~~~\nFENCE\n~~~\n",
+    ],
+)
+def test_code_and_comments_do_not_hide_what_follows(root, before):
+    text = before.replace("FENCE", "`" * 3) + "\n[a](docs/nope.md)\n"
+
+    assert results(root, text) == ["error"]
