@@ -9,7 +9,7 @@
 2. Sobre la D: "me gusta la D, pero me gustaria que uses los diseños del modelado 3d del mismo proyecto".
 3. Sobre la primera versión 3D: "está bueno, pero estas usando el ultimo modelo? recuero que el ultimo modelo era cuadrado y mas pequeño y cabezon".
 
-El cambio pedido ya está aplicado. Dylan aún no ha visto el resultado con el último modelo; si pide ajustes, van en una tarea de seguimiento.
+Con el último modelo aplicado, Dylan la dio por final el 2026-12-25 ("Sí, es la final").
 
 ## Qué cuenta
 El QR de la cancha aparece bajo el foco, sus módulos forman la silueta de quien juega y el escaneo revela su avatar botando el balón. Es el recorrido real de USports: escanear, convertirse en avatar y jugar.
