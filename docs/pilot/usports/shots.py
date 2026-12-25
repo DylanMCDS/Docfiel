@@ -6,7 +6,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 HERE = Path(__file__).parent
-FILES = [f"{n}-{t}.svg" for t in ("dark", "light") for n in ("foco", "rastro", "codigo")]
+FILES = [f"{n}-{t}.svg" for t in ("dark", "light") for n in ("fichaje", "foco", "rastro", "codigo")]
 
 
 # La emulación de Playwright no llega a un SVG dentro de <img>; la opción de Chromium sí.
@@ -18,10 +18,10 @@ def frames(engine, out):
     sheet.write_text("<body style='margin:0;font-size:0'>" + "".join(f'<img src="{(HERE / f).as_uri()}" width="600">' for f in FILES))
     with sync_playwright() as p:
         b = getattr(p, engine).launch()
-        pg = b.new_page(viewport={"width": 1800, "height": 560})
+        pg = b.new_page(viewport={"width": 2400, "height": 560})
         pg.goto(sheet.as_uri())
         last = 0
-        for ms in (300, 1700, 2500, 6000):
+        for ms in (300, 2000, 4000, 6000):
             pg.wait_for_timeout(ms - last)
             last = ms
             pg.screenshot(path=out / f"{engine}-{ms}.png")
@@ -42,7 +42,7 @@ def still(engine):
         pages[0].wait_for_timeout(1500)
         moving = [f for f, pg, a in zip(FILES, pages, first) if pg.screenshot() != a]
         b.close()
-    return f"{engine} con movimiento reducido: " + (f"SE MUEVEN {moving}" if moving else "6 de 6 quietos")
+    return f"{engine} con movimiento reducido: " + (f"SE MUEVEN {moving}" if moving else "todos quietos")
 
 
 def page(width, theme):
