@@ -570,3 +570,66 @@ def test_never_shows_the_credentials_of_a_link(root, text):
 
     assert found
     assert all("hunter2" not in finding.message for finding in found)
+
+
+@pytest.mark.parametrize(
+    ("command", "expected"),
+    [
+        ("docker compose kill -s SIGINT db", "ok"),
+        ("docker compose kill -s SIGINT nosuch", "error"),
+        ("docker compose rm -sf db", "ok"),
+        ("docker compose rm -s nosuch", "error"),
+        ("bash -s -- stable", "unverifiable"),
+        ("bash -s stable", "unverifiable"),
+        ("tsx watch worker/app/main.py", "ok"),
+        ("tsx watch src/nope.ts", "error"),
+    ],
+)
+def test_the_same_letter_means_other_things_in_other_commands(root, command, expected):
+    (root / "docker-compose.yml").write_text("services:\n  db:\n    image: x\n")
+
+    assert results(root, shell(command)) == [expected]
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "bash -s -- --token hunter2",
+        "node --token hunter2",
+        "docker compose run --token hunter2 db",
+        "docker compose exec --password hunter2 db",
+        "python worker/app/main.py --token=hunter2",
+    ],
+)
+def test_the_reason_does_not_show_a_value_either(root, command):
+    found = run(root, shell(command))
+
+    assert found
+    assert all("hunter2" not in finding.message for finding in found)
+
+
+@pytest.mark.parametrize(
+    ("main", "expected"),
+    [("import click\n", "unverifiable"), ("from tool.cli import main\n", "error")],
+)
+def test_the_options_of_a_nearby_script_are_not_those_of_the_package(
+    root, main, expected
+):
+    (root / "tool/scripts").mkdir(parents=True)
+    (root / "tool/__main__.py").write_text(main)
+    (root / "tool/cli.py").write_text("")
+    (root / "tool/scripts/seed.py").write_text("")
+    other = "tool/scripts/seed.py" if expected == "unverifiable" else "tool/cli.py"
+    facts = [*FACTS, Fact("option", "--json", other, 1)]
+
+    assert results(root, shell("python -m tool --reload"), facts=facts) == [expected]
+
+
+def test_options_of_a_library_that_the_scan_does_not_read_are_unverifiable(root):
+    facts = [
+        *FACTS,
+        Fact("option", "--json", "worker/app/main.py", 1),
+        Fact("dependency", "typer", "pyproject.toml", 2),
+    ]
+
+    assert results(root, shell("demo --reload"), facts=facts) == ["unverifiable"]

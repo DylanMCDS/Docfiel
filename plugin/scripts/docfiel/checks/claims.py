@@ -118,6 +118,8 @@ COMPOSE_FILES = (
     "docker-compose.yaml",
     "docker-compose.yml",
 )
+# The scan does not read the options of the programs that use them.
+OPTION_LIBRARIES = {"click", "typer", "fire", "docopt", "cyclopts"}
 COMPOSE_WITH_SERVICES = {
     "up",
     "build",
@@ -437,13 +439,19 @@ class _Repo:
         ]
         anywhere = set().union(*self.options.values())
         if home is None:
-            known, is_open = anywhere, bool(self._open_options)
+            known = anywhere
+            is_open = bool(self._open_options or OPTION_LIBRARIES & self.dependencies)
         else:
             files = [f for f in self.options if f == home or f.startswith(home + "/")]
             known = set().union(*(self.options[file] for file in files))
             is_open = any(
                 f == home or f.startswith(home + "/") for f in self._open_options
             )
+            if f"{home}/__main__.py" in self.files:
+                # A script of the same folder says nothing about the options of the package.
+                main = self.text(home + "/__main__.py")
+                own = [f for f in files if _names_module(main, f)]
+                is_open = is_open or not own
         for option in used:
             # argparse accepts the start of a long option.
             if option in known or (
@@ -537,6 +545,12 @@ def _join(folder, path):
     if full == ".." or full.startswith(("../", "/")):
         return None
     return "" if full == "." else full
+
+
+def _names_module(code, file):
+    """True when `code`, the __main__.py of a package, is `file` or names it."""
+    name = posixpath.splitext(posixpath.basename(file))[0]
+    return name == "__main__" or bool(re.search(rf"\b{re.escape(name)}\b", code))
 
 
 def _is_generated(path):
@@ -921,7 +935,7 @@ def _verify(repo, folder, words):
     if name in SERVERS:
         return _server(repo, folder, args)
     if name in FILE_RUNNERS:
-        return _run_file(repo, folder, args)
+        return _run_file(repo, folder, name, args)
     if name in FILE_READERS:
         files = _positional(args)
         files = files[:-1] if name in ("cp", "mv") else files
@@ -1190,7 +1204,11 @@ def _server(repo, folder, args):
     return UNKNOWN, "it names no application"
 
 
-def _run_file(repo, folder, args):
+def _run_file(repo, folder, runner, args):
+    if runner == "tsx" and args[:1] == ["watch"]:
+        args = args[1:]
+    if runner in ("bash", "sh", "zsh") and args[:1] == ["-s"]:
+        return UNKNOWN, "it reads the script from another command"
     if not args or args[0] in ("-c", "-e", "-p", "--eval", "--version", "-v"):
         return UNKNOWN, "it runs no file"
     file, is_sure = _first_argument(args, _RUNNER_FLAGS, _RUNNER_VALUES)
@@ -1200,7 +1218,7 @@ def _run_file(repo, folder, args):
     if verdict[0] == ERROR and repo.find(folder, file + ".js")[0] == OK:
         return OK, f"{file}.js exists"
     if verdict[0] == ERROR and not is_sure:
-        return UNKNOWN, f"{file} may be the value of an option"
+        return UNKNOWN, "its file could not be told from the value of an option"
     return verdict
 
 
@@ -1253,9 +1271,11 @@ def _compose(repo, folder, args):
         args = ["-i" if _COMPOSE_TTY.fullmatch(arg) else arg for arg in args]
         service, is_sure = _first_argument(args, _COMPOSE_FLAGS, _COMPOSE_VALUES)
         if not is_sure and service not in known:
-            return UNKNOWN, f"{service} may be the value of an option"
+            return UNKNOWN, "its service could not be told from the value of an option"
         services = [service] if service else []
     else:
+        if action == "kill":
+            args = ["--signal" if arg == "-s" else arg for arg in args]
         if action == "logs":
             args = ["-f" if _COMPOSE_TTY.fullmatch(arg) else arg for arg in args]
         services = _arguments(args, _COMPOSE_FLAGS)
