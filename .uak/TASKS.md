@@ -249,3 +249,20 @@ Spec 001: `docs/specs/001-init/`. Las fases 3 y 4 (`batch`, PR automáticos, `up
 - **Test-First:** no (es una prueba con repos y personas reales)
 - **Verify:** `test -s docs/pilot/RESULTS.md && test -s docs/pilot/trap-repo.md`
 - **Next step:** ejecutar `/docfiel:init` en inventario-ferreteria
+
+## DOC-016 · Los comandos falsos heredados se corrigen a la vista de todos
+
+- **Type:** feature
+- **Priority:** P1
+- **Estimate:** 1 h
+- **Rubric / Spec:** `docs/specs/001-init/spec.md`
+- **Depends on:** DOC-012
+- **Paths:** plugin/skills/writing/
+- **Acceptance:**
+  - en texto escrito a mano, la skill corrige solo comandos, rutas y variables que el verificador demuestra que no existen, en un commit aparte y con el texto original en el reporte
+  - lo que solo parece desactualizado o no se puede comprobar se propone en el reporte, sin tocarlo
+  - en la plantilla de CLI, la advertencia de seguridad va antes de la demo de terminal
+  - la regla de avisos pendientes admite el caso de una interfaz sin capturas
+- **Test-First:** no (es criterio de redacción; se evalúa en DOC-015)
+- **Verify:** `test -s plugin/skills/writing/SKILL.md && bash .uak/bin/uak lint`
+- **Next step:** cambiar la sección 5 de `plugin/skills/writing/SKILL.md`
