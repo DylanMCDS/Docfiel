@@ -65,7 +65,7 @@ def detect(root, files):
 
     modules = []
     for file, data in sources.items():
-        if file.suffix != ".py" or _is_test(file):
+        if file.suffix != ".py":
             continue
         home = next((folder for folder in file.parents if folder in projects), None)
         if home is None:
@@ -133,7 +133,7 @@ def _read_all(root, files):
     for file in sorted({PurePosixPath(file.as_posix()) for file in files}):
         if not (file.suffix == ".py" or _is_manifest(file) or _is_support(file)):
             continue
-        if not _is_portable(str(file)):
+        if _is_test(file) or not _is_portable(str(file)):
             continue
         path = root / file
         try:
@@ -515,6 +515,8 @@ def _env_vars(found, module):
         else:
             found.unknown("env_var", module.file, line)
 
+    for name, line in _settings(module):
+        add(name, line)
     for node in module.nodes:
         if isinstance(node, ast.Call):
             called = module.dotted(node.func)
@@ -526,54 +528,90 @@ def _env_vars(found, module):
         elif isinstance(node, ast.Subscript):
             if isinstance(node.ctx, ast.Load) and module.dotted(node.value) == "os.environ":
                 add(module.text(node.slice), node.lineno)
-        elif isinstance(node, ast.Compare):
-            if (
-                isinstance(node.ops[0], (ast.In, ast.NotIn))
-                and module.dotted(node.comparators[0]) == "os.environ"
-            ):
-                add(module.text(node.left), node.lineno)
-        elif isinstance(node, ast.ClassDef) and any(
-            module.dotted(base) in SETTINGS_CLASSES for base in node.bases
+        elif isinstance(node, ast.Compare) and (
+            isinstance(node.ops[0], (ast.In, ast.NotIn))
+            and module.dotted(node.comparators[0]) == "os.environ"
         ):
-            for name, line in _settings(module, node):
-                add(name, line)
+            add(module.text(node.left), node.lineno)
 
 
-def _settings(module, node):
-    """Yield the variable that fills each field of a pydantic settings class, and its line."""
+def _settings(module):
+    """Yield the variable that fills each field of the pydantic settings classes, and its line."""
+    classes = {node.name: node for node in module.nodes if isinstance(node, ast.ClassDef)}
+
+    def options_of(node, depth=0):
+        """The options of a class with those it inherits, or None if it is not a settings class."""
+        if depth > MAX_DEPTH:
+            return None
+        inherited = {} if any(module.dotted(b) in SETTINGS_CLASSES for b in node.bases) else None
+        for base in reversed(node.bases):
+            parent = classes.get(base.id) if isinstance(base, ast.Name) else None
+            options = options_of(parent, depth + 1) if parent not in (None, node) else None
+            if options is not None:
+                inherited = {**(inherited or {}), **options}
+        return None if inherited is None else {**inherited, **_settings_options(module, node)}
+
+    for node in classes.values():
+        options = options_of(node)
+        if options is None:
+            continue
+        prefix = module.text(options["env_prefix"]) if "env_prefix" in options else ""
+        exact = False
+        if "case_sensitive" in options:
+            exact = getattr(options["case_sensitive"], "value", None)
+        # `**options` may change any of them, and appears here with the name None.
+        known = prefix is not None and isinstance(exact, bool) and None not in options
+        for item in node.body:
+            if not (isinstance(item, ast.AnnAssign) and isinstance(item.target, ast.Name)):
+                continue
+            field = item.target.id
+            if field.startswith("_") or field == "model_config" or _is_class_var(item.annotation):
+                continue
+            alias = _alias(item)
+            if alias is not None:
+                yield module.text(alias), item.lineno
+            elif known:
+                name = prefix + field
+                yield name if exact else name.upper(), item.lineno
+            else:
+                yield None, item.lineno
+
+
+def _settings_options(module, node):
     options = {}
     for item in node.body:
-        if isinstance(item, ast.Assign) and _targets(item) == ["model_config"]:
+        if isinstance(item, (ast.Assign, ast.AnnAssign)) and _targets(item) == ["model_config"]:
             if isinstance(item.value, ast.Call):
-                options = {keyword.arg: keyword.value for keyword in item.value.keywords}
+                options.update({keyword.arg: keyword.value for keyword in item.value.keywords})
             elif isinstance(item.value, ast.Dict):
                 keys = [module.text(key) for key in item.value.keys]
-                options = dict(zip(keys, item.value.values, strict=True))
+                options.update(zip(keys, item.value.values, strict=True))
+            else:
+                options[None] = item.value
         elif isinstance(item, ast.ClassDef) and item.name == "Config":
             pairs = [part for part in item.body if isinstance(part, ast.Assign)]
-            options = {name: part.value for part in pairs for name in _targets(part)}
-    # `**options` may change the prefix, and appears here with the name None.
-    prefix = module.text(options["env_prefix"]) if "env_prefix" in options else ""
-    known = prefix is not None and None not in options
-    exact = "case_sensitive" in options
+            options.update({name: part.value for part in pairs for name in _targets(part)})
+    options.update({keyword.arg: keyword.value for keyword in node.keywords})
+    return options
 
-    for item in node.body:
-        if not (isinstance(item, ast.AnnAssign) and isinstance(item.target, ast.Name)):
-            continue
-        field = item.target.id
-        kind = item.annotation.value if isinstance(item.annotation, ast.Subscript) else item.annotation
-        if field.startswith("_") or field == "model_config" or _parts(kind)[-1:] == ("ClassVar",):
-            continue
-        aliases = []
-        if isinstance(item.value, ast.Call):
-            aliases = [_argument(item.value, None, k) for k in ("validation_alias", "alias", "env")]
-        alias = next((node for node in aliases if node is not None), None)
-        if alias is not None:
-            yield module.text(alias), item.lineno
-        elif known:
-            yield (prefix + field if exact else (prefix + field).upper()), item.lineno
-        else:
-            yield None, item.lineno
+
+def _is_class_var(annotation):
+    kind = annotation.value if isinstance(annotation, ast.Subscript) else annotation
+    return _parts(kind)[-1:] == ("ClassVar",)
+
+
+def _alias(field):
+    """The alias in `x: T = Field(alias=...)` or in `x: Annotated[T, Field(alias=...)]`."""
+    calls = [field.value]
+    if isinstance(field.annotation, ast.Subscript) and isinstance(field.annotation.slice, ast.Tuple):
+        calls += field.annotation.slice.elts
+    for call in calls:
+        if isinstance(call, ast.Call):
+            for name in ("validation_alias", "alias", "env"):
+                alias = _argument(call, None, name)
+                if alias is not None:
+                    return alias
+    return None
 
 
 def _options(found, module):

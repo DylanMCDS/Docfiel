@@ -156,6 +156,51 @@ def test_finds_the_variables_of_pydantic_settings(project):
     }
 
 
+def test_ignores_the_sample_projects_of_the_tests(project):
+    manifest = "[project]\nname = 'x'\ndependencies = ['flask']\n"
+    files = {"tests/sample/pyproject.toml": manifest, "tests/sample/uv.lock": ""}
+    assert project(None, files) == set()
+
+
+SETTINGS = "from pydantic_settings import BaseSettings, SettingsConfigDict\n"
+
+
+@pytest.mark.parametrize(
+    ("code", "expected"),
+    [
+        (
+            "class S(BaseSettings):\n    model_config = {'case_sensitive': False}\n    key: str\n",
+            {("KEY", "s.py", 4)},
+        ),
+        (
+            "class S(BaseSettings):\n    model_config = {'case_sensitive': True}\n    key: str\n",
+            {("key", "s.py", 4)},
+        ),
+        (
+            "class S(BaseSettings):\n    model_config = {'case_sensitive': CASE}\n    key: str\n",
+            {(None, "s.py", 4)},
+        ),
+        (
+            "class S(BaseSettings):\n    key: Annotated[str, Field(validation_alias='API_KEY')]\n",
+            {("API_KEY", "s.py", 3)},
+        ),
+        (
+            ("class S(BaseSettings):\n"
+            "    model_config: ClassVar[dict] = SettingsConfigDict(env_prefix='X_')\n    key: str\n"),
+            {("X_KEY", "s.py", 4)},
+        ),
+        ("class S(BaseSettings, env_prefix='X_'):\n    key: str\n", {("X_KEY", "s.py", 3)}),
+        (
+            ("class Base(BaseSettings, env_prefix='X_'):\n    one: str\n\n"
+            "class S(Base):\n    two: str\n"),
+            {("X_ONE", "s.py", 3), ("X_TWO", "s.py", 6)},
+        ),
+    ],
+)
+def test_reads_how_a_settings_class_names_its_variables(project, code, expected):
+    assert project("env_var", {"s.py": SETTINGS + code}) == expected
+
+
 def test_an_empty_version_is_not_a_requirement(project):
     files = {"pyproject.toml": "[project]\nname = 'x'\nrequires-python = ''\n"}
     assert project("runtime", files) == {(None, "pyproject.toml", 1)}
