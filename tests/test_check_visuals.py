@@ -388,3 +388,26 @@ def test_code_and_comments_do_not_hide_what_follows(root, before):
     text = before.replace("FENCE", "`" * 3) + '\n<img alt="x" src="nope.svg">\n'
 
     assert len(problems(root, text)) == 1
+
+
+@pytest.mark.parametrize(
+    "before",
+    [
+        "- a\n\n      FENCEbash\n      x\n\nText\n",
+        "1. a\n   - b\n\n     FENCE\n     x\n",
+        "\ufeffFENCE\nx\nFENCE\n",
+    ],
+)
+def test_an_indented_open_fence_does_not_hide_images(root, before):
+    text = before.replace("FENCE", "`" * 3) + '\n<img alt="x" src="nope.svg">\n'
+
+    assert len(problems(root, text)) == 1
+
+
+def test_never_shows_the_credentials_of_an_outside_resource(root):
+    text = with_svg(
+        root, inside('<use href="https://ana:hunter2@example.com/a?token=hunter2"/>')
+    )
+
+    assert "outside the file" in text
+    assert "hunter2" not in text

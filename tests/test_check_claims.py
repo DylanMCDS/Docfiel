@@ -459,3 +459,114 @@ def test_never_shows_a_value_that_can_be_a_secret(root, command):
 
     assert found
     assert all("hunter2" not in finding.message for finding in found)
+
+
+@pytest.mark.parametrize(
+    ("command", "expected"),
+    [
+        ("uv run pytest tests/test_nope.py", "error"),
+        ("python -m pytest -q tests/test_nope.py::test_x", "error"),
+        ("pytest -x worker/app/main.py", "ok"),
+        ("pytest -q -k slow --tb short worker", "ok"),
+        ("pytest --unknown-option value", "ok"),
+        ("pytest tests/<name>.py", "unverifiable"),
+    ],
+)
+def test_a_test_file_that_does_not_exist_is_an_error(root, command, expected):
+    assert results(root, shell(command)) == [expected]
+
+
+@pytest.mark.parametrize(
+    ("command", "expected"),
+    [
+        ("python -m worker.app --json", "ok"),
+        ("python -m worker.app --nope", "error"),
+        ("uv run python -m worker.app.main --nope", "error"),
+        ("python -m http.server --nope", "ok"),
+    ],
+)
+def test_an_unknown_option_of_a_module_is_an_error(root, command, expected):
+    facts = [*FACTS, Fact("option", "--json", "worker/app/main.py", 1)]
+
+    assert results(root, shell(command), facts=facts) == [expected]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        shell("python worker/app/main.py <<< input", "npm run nope"),
+        shell("# see <<EOF", "npm run dev", "npm run nope"),
+        shell("echo '<<EOF'", "npm run dev", "npm run nope"),
+        shell("cat <<EOF", "npm run other", "EOF", "npm run dev", "npm run nope"),
+        "\ufeff" + shell("npm run dev", "npm run nope"),
+        "- a\n\n  ```bash\n  npm run dev\n\nSome text\n\n[a](nope.md)\n",
+        "1. a\n   - b\n\n     ```bash\n     npm run dev\n   - c\n\n[a](nope.md)\n",
+        "- ```bash\n  npm run dev\n  ```\n\n[a](nope.md)\n",
+        "  ```bash\nnpm run dev\n  ```\n\n[a](nope.md)\n",
+    ],
+)
+def test_nothing_hides_the_commands_that_follow(root, text):
+    found = results(root, text)
+
+    assert found[0] in ("ok", "unverifiable")
+    assert [result for result in found if result != "unverifiable"] == ["ok", "error"]
+
+
+@pytest.mark.parametrize(
+    ("command", "expected"),
+    [
+        ("docker compose run --name job db", "ok"),
+        ("docker compose run --name job nosuch sh", "error"),
+        ("docker compose run --new-option db sh", "ok"),
+        ("docker compose run --new-option x db sh", "unverifiable"),
+        ("docker compose up --wait-timeout 60 db", "ok"),
+        ("docker compose up --wait-timeout 60", "ok"),
+        ("docker compose logs -f db", "ok"),
+        ("docker compose logs -ft nosuch", "error"),
+        ("docker compose exec -it db sh", "ok"),
+        ("node -r dotenv/config server.js", "ok"),
+        ("node -r dotenv/config nope.js", "error"),
+        ("node --watch nope.js", "error"),
+        ("node --new-option value server.js", "unverifiable"),
+        ("bash -euo pipefail scripts/seed.sh", "ok"),
+        ("bash -lc 'npm run x'", "unverifiable"),
+        ("python -W ignore worker/app/main.py", "ok"),
+        ("python -X dev nope.py", "error"),
+    ],
+)
+def test_the_value_of_an_option_is_not_a_file_or_a_service(root, command, expected):
+    (root / "server.js").write_text("")
+    (root / "docker-compose.yml").write_text("services:\n  db:\n    image: x\n")
+
+    assert results(root, shell(command)) == [expected]
+
+
+def test_cd_with_a_dash_goes_back(root):
+    commands = shell(
+        "cd web && npm run storybook",
+        "cd -",
+        "npm run dev",
+        "cd - && npm run storybook",
+    )
+
+    assert results(root, commands) == ["ok", "ok", "ok", "ok"]
+    assert results(root, shell("cd -")) == []
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "[a](https://ana:hunter2@example.com/a)\n",
+        "[a](https://example.com/a?x=1&access_token=hunter2)\n",
+        "[a](//hunter2@example.com/a)\n",
+        "[a](docs/nope.md?token=hunter2)\n",
+        "[a](https://" + "x" * 75 + ":hunter2@example.com/a)\n",
+        shell("curl https://example.com/a?api_key=hunter2"),
+        shell("cat https://example.com/a?token=hunter2"),
+    ],
+)
+def test_never_shows_the_credentials_of_a_link(root, text):
+    found = run(root, text)
+
+    assert found
+    assert all("hunter2" not in finding.message for finding in found)

@@ -414,3 +414,18 @@ def test_a_commit_that_is_refused_leaves_nothing_staged(space, capsys):
 
     assert code == 2
     assert git(space, "diff", "--cached", "--name-only") == "app.py"
+
+
+@pytest.mark.parametrize("checkout", [["-b", "other"], ["--detach"]])
+def test_does_not_commit_in_another_branch(space, capsys, checkout):
+    git(space, "checkout", "-q", *checkout)
+    (space / "README.md").write_text("# New\n")
+    head = git(space, "rev-parse", "HEAD")
+
+    code, _, error = run(
+        capsys, "commit", "--root", space, "--message", "docs: x", "README.md"
+    )
+
+    assert code == 2
+    assert "docfiel-docs" in error
+    assert git(space, "rev-parse", "HEAD") == head

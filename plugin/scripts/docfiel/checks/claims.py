@@ -200,20 +200,161 @@ _FORGE_PAGE = re.compile(
     r"(?:\.\./)+(?:issues|pulls?|releases|actions|wiki|discussions|security|projects|compare|labels)\b"
 )
 
-# Code and comments: whichever opens first hides what is inside of it.
-_HIDDEN = re.compile(
-    r"^[ \t]*(?:>[ \t]*)?(`{3,}+|~{3,}+)[^`\n]*$.*?(?:^[ \t>]*\1[`~]*[ \t]*$|\Z)"
-    r"|<!--.*?(?:-->|\Z)"
-    r"|(?<!`)(`{1,3})(?!`)[^`\n]++\2(?!`)",
-    re.MULTILINE | re.DOTALL,
+_CODE = re.compile(r"(?<!`)(`{1,3})(?!`)[^`\n]++\1(?!`)")
+_CODE_OR_COMMENT = re.compile(_CODE.pattern + "|<!--")
+_ITEM = re.compile(r"[ \t]*(?:(?:[-*+]|\d{1,9}[.)])[ \t]+)+(?=\S)")
+_FENCE = re.compile(r"[ \t]*(>[ \t]*)?(`{3,}+|~{3,}+)[ \t]*([^`]*)$")
+# What gives access in a URL: the user before the @, and some parameters.
+_URL_USER = re.compile(r"//[^\s/?#]{1,500}@")
+_URL_SECRET = re.compile(
+    r"([?&#;][\w.-]{0,40}(?:token|key|secret|pass|pwd|sig|auth|code|session)[\w.-]{0,40}=)[^\s&#)]+",
+    re.IGNORECASE,
 )
+# Options that take no value: what follows them is an argument of the command.
+_PYTEST_FLAGS = re.compile(
+    r"-[qvsxl]+|--(?:lf|ff|nf|sw|last-failed|failed-first|stepwise|pdb|no-cov|no-header|no-summary"
+    r"|co|collect-only|exitfirst|verbose|quiet|disable-warnings|strict-markers)"
+)
+_RUNNER_FLAGS = re.compile(
+    r"-[euxv]+|--(?:watch|inspect|inspect-brk|test|enable-source-maps|no-warnings|trace-warnings)"
+)
+_RUNNER_VALUES = {
+    "-r",
+    "--require",
+    "--import",
+    "--loader",
+    "--experimental-loader",
+    "-C",
+    "--conditions",
+    "-o",
+    "-eo",
+    "-euo",
+    "-euxo",
+    "-O",
+    "-I",
+}
+_COMPOSE_FLAGS = re.compile(
+    r"-[dVfqasPiT]+|--(?:detach|build|no-build|force-recreate|no-recreate|no-deps|remove-orphans|wait"
+    r"|watch|no-log-prefix|no-color|abort-on-container-exit|always-recreate-deps|renew-anon-volumes"
+    r"|quiet-pull|no-start|follow|timestamps|no-cache|push|force|stop|volumes|all|quiet|services"
+    r"|ignore-pull-failures|include-deps|rm|interactive|tty|no-TTY|service-ports|use-aliases|privileged)"
+)
+_COMPOSE_TTY = re.compile(r"-[dfiTt]*t[dfiTt]*")  # in `up` and `stop`, -t is a time
+_COMPOSE_VALUES = {
+    "--name",
+    "--entrypoint",
+    "-e",
+    "--env",
+    "-u",
+    "--user",
+    "-w",
+    "--workdir",
+    "-v",
+    "--volume",
+    "-p",
+    "--publish",
+    "-l",
+    "--label",
+    "--env-file",
+    "--cap-add",
+    "--cap-drop",
+    "--index",
+    "--pull",
+}
+_COMPOSE_GLOBAL_VALUES = {
+    "-f",
+    "--file",
+    "-p",
+    "--project-name",
+    "--profile",
+    "--env-file",
+    "--project-directory",
+    "--ansi",
+    "--parallel",
+    "--progress",
+}
+
+
+def without_credentials(text):
+    """The text, without what gives access in its URLs."""
+    text = _URL_USER.sub(f"//{_PLACEHOLDER}@", text)
+    return _URL_SECRET.sub(r"\1" + _PLACEHOLDER, text)
+
+
+def read_markdown(text):
+    """Return the prose of a text, and its fenced blocks: (language, first line, lines).
+
+    In the prose, comments and blocks are blank and everything else keeps its place. A block that
+    nobody closes ends with the quote or the list item that holds it, as on GitHub.
+    """
+    prose, blocks, items = [], [], []
+    fence, quoted, holder, in_comment = None, False, 0, False
+    for number, line in enumerate(text.split("\n"), 1):
+        if not in_comment:
+            body = line.lstrip()
+            indent = _width(line[: len(line) - len(body)])
+            if fence and body and (indent < holder or (quoted and body[0] != ">")):
+                fence = None
+            if fence is None:
+                while body and items and indent < items[-1]:
+                    items.pop()
+                item = _ITEM.match(line)
+                if item:
+                    items.append(_width(item[0]))
+                mark = _FENCE.match(line, item.end() if item else 0)
+                if mark:
+                    quoted, fence = bool(mark[1]), mark[2]
+                    # Four spaces outside a list are not a fence: at least, keep it short.
+                    holder = items[-1] if items else indent if indent > 3 else 0
+                    language = re.split(r"[\s{,]", mark[3].strip().lower())[0]
+                    blocks.append((language, number + 1, []))
+            else:
+                mark = _FENCE.match(line)
+                if mark and mark[2].startswith(fence) and not mark[3].strip():
+                    fence = None
+                else:
+                    content = re.sub(r"^[ \t]*>[ \t]?", "", line) if quoted else line
+                    blocks[-1][2].append(content)
+                    mark = True
+            if mark:
+                prose.append(" " * len(line))
+                continue
+        line, in_comment = _without_comments(line, in_comment)
+        prose.append(line)
+    return "\n".join(prose), blocks
+
+
+def without_code(prose):
+    return _CODE.sub(_blank, prose)
+
+
+def _width(text):
+    return len(text.expandtabs(4))
+
+
+def _without_comments(line, inside):
+    """Blank the comments of a line. `inside` says whether one is open before it, and after it."""
+    kept, position = [], 0
+    while position < len(line):
+        if inside:
+            end = line.find("-->", position)
+            stop = len(line) if end < 0 else end + 3
+            kept.append(" " * (stop - position))
+            inside = end < 0
+        else:
+            match = _CODE_OR_COMMENT.search(line, position)
+            inside = bool(match) and match[0] == "<!--"
+            stop = match.start() if inside else match.end() if match else len(line)
+            kept.append(line[position:stop])
+        position = stop
+    return "".join(kept), inside
 
 
 def check(root, docs, facts):
     """Yield one finding per claim of the documents."""
     repo = _Repo(root, facts)
     for doc in docs:
-        text = (root / doc).read_text(encoding="utf-8", errors="replace")
+        text = (root / doc).read_text(encoding="utf-8-sig", errors="replace")
         claims = _Document(repo, doc.as_posix(), text).claims()
         seen = set()
         for line, verdict, message in sorted(claims, key=lambda claim: claim[0]):
@@ -223,6 +364,7 @@ def check(root, docs, facts):
 
 
 def _finding(file, line, verdict, message):
+    message = without_credentials(message)
     if verdict == UNKNOWN:
         return Finding("claims", "warning", file, line, message, "unverifiable")
     return Finding("claims", verdict, file, line, message, "exists")
@@ -283,18 +425,25 @@ class _Repo:
     def could_not_read(self, kind):
         return kind in self._unread
 
-    def with_options(self, found, args, file=None):
-        """Lower the verdict `found` when the program does not have the options of `args`."""
+    def with_options(self, found, args, home=None):
+        """Lower the verdict `found` when the program does not have the options of `args`.
+
+        `home` is the file or the folder of the program.
+        """
         args = args[: args.index("--")] if "--" in args else args
         used = [arg.partition("=")[0] for arg in args if re.match(r"--?[A-Za-z]", arg)]
         used = [
             option for option in used if option not in ("-h", "--help", "--version")
         ]
         anywhere = set().union(*self.options.values())
-        known = anywhere if file is None else self.options.get(file, set())
-        is_open = (
-            bool(self._open_options) if file is None else file in self._open_options
-        )
+        if home is None:
+            known, is_open = anywhere, bool(self._open_options)
+        else:
+            files = [f for f in self.options if f == home or f.startswith(home + "/")]
+            known = set().union(*(self.options[file] for file in files))
+            is_open = any(
+                f == home or f.startswith(home + "/") for f in self._open_options
+            )
         for option in used:
             # argparse accepts the start of a long option.
             if option in known or (
@@ -346,7 +495,7 @@ class _Repo:
         try:
             if full.stat().st_size > MAX_BYTES:
                 return ""
-            return full.read_text(encoding="utf-8", errors="replace")
+            return full.read_text(encoding="utf-8-sig", errors="replace")
         except OSError:
             return ""
 
@@ -413,16 +562,14 @@ class _Document:
         self.repo = repo
         self.name = name
         self.folder = posixpath.dirname(name)
-        text = _HIDDEN.sub(_blank_comment, text)
-        self.prose, self.blocks = _split_blocks(text)
+        self.prose, self.blocks = read_markdown(text)
         self.breaks = [match.start() for match in re.finditer("\n", text)]
 
     def line(self, position):
         return bisect(self.breaks, position - 1) + 1 if position else 1
 
     def claims(self):
-        without_code = re.sub(r"(?<!`)(`{1,3})(?!`)[^`\n]++\1(?!`)", _blank, self.prose)
-        yield from self._links(without_code)
+        yield from self._links(without_code(self.prose))
         yield from self._inline()
         shell = _Shell(self.repo)
         for language, start, lines in self.blocks:
@@ -554,7 +701,7 @@ class _LinkParser(HTMLParser):
 
 def _anchors(text):
     """The anchors GitHub gives to the headings of a document, and those written in HTML."""
-    prose, _ = _split_blocks(_HIDDEN.sub(_blank_comment, text))
+    prose, _ = read_markdown(text)
     found, times = (
         set(re.findall(r"\b(?:id|name)=[\"']([^\"'\n]{1,300}+)[\"']", prose.lower())),
         {},
@@ -581,33 +728,6 @@ def _blank(match):
     return re.sub(r"[^\n]", " ", match[0])
 
 
-def _blank_comment(match):
-    return _blank(match) if match[0].startswith("<!--") else match[0]
-
-
-def _split_blocks(text):
-    """Return the text with its fenced blocks blank, and the blocks: (language, first line, lines)."""
-    prose, blocks, fence, quoted = [], [], None, False
-    for number, line in enumerate(text.split("\n"), 1):
-        mark = re.match(r"[ \t]*(>[ \t]*)?(`{3,}+|~{3,}+)[ \t]*([^`]*)$", line)
-        if fence and quoted and not line.lstrip().startswith(">"):
-            fence = None  # the quote ends, and the block with it
-        if fence is None:
-            if mark:
-                quoted, fence = bool(mark[1]), mark[2]
-                words = re.split(r"[\s{,]", mark[3].strip().lower())
-                blocks.append((words[0], number + 1, []))
-        elif mark and mark[2].startswith(fence) and not mark[3].strip():
-            fence = None
-        else:
-            blocks[-1][2].append(
-                re.sub(r"^[ \t]*>[ \t]?", "", line) if quoted else line
-            )
-            mark = True
-        prose.append(" " * len(line) if fence or mark else line)
-    return "\n".join(prose), blocks
-
-
 def _variable(repo, name):
     if repo.has("env_var", name):
         return OK, f"The variable {name} exists"
@@ -631,6 +751,7 @@ def _command_lines(language, start, lines):
     only_known = (
         not only_prompts and language == ""
     )  # it may be the output of a program
+    last = {line.strip(): number for number, line in enumerate(lines, start)}
     pending, first, until = "", 0, None
     for number, (line, prompt) in enumerate(zip(lines, prompts, strict=True), start):
         if until is not None:
@@ -647,8 +768,10 @@ def _command_lines(language, start, lines):
             pending += line[:-1] + " "
             continue
         command, pending = pending + line, ""
-        here = re.search(r"<<-?\s*[\"']?(\w+)", command)
-        if here:
+        here = re.search(
+            r"(?<!<)<<(?!<)-?\s*[\"']?(\w+)", re.sub(r"(?:^|\s)#.*", "", command)
+        )
+        if here and last.get(here[1], 0) > number:
             until = here[1]
             command = command[: here.start()]
         yield first, command
@@ -662,6 +785,7 @@ class _Shell:
     def __init__(self, repo):
         self.repo = repo
         self.folders = [""]  # where the reader can be: any of them is enough
+        self.previous = [""]  # where `cd -` goes
         self.visited = []
         self.created, self.cloned = set(), {repo.root.name}
 
@@ -743,6 +867,10 @@ class _Shell:
 
     def _enter(self, words):
         target = words[1] if len(words) > 1 else "~"
+        if target == "-":
+            self.folders, self.previous = self.previous, self.folders
+            return
+        self.previous = self.folders
         if target.rstrip("/") in self.cloned:
             self.folders = [""]
             return
@@ -788,6 +916,8 @@ def _verify(repo, folder, words):
         return _pip(repo, folder, args)
     if name in RUNNERS:
         return _runner(repo, folder, name, args)
+    if name == "pytest":
+        return _pytest(repo, folder, args)
     if name in SERVERS:
         return _server(repo, folder, args)
     if name in FILE_RUNNERS:
@@ -833,6 +963,38 @@ def _positional(args, with_value=()):
         elif not arg.startswith("-"):
             found.append(arg)
     return found
+
+
+def _arguments(args, flags):
+    """The arguments that are surely not the value of an option: `flags` are those without one."""
+    found, before = [], ""
+    for arg in args:
+        if arg == "--":
+            before = ""
+            continue
+        if not arg.startswith("-") and _takes_no_value(before, flags):
+            found.append(arg)
+        before = arg
+    return found
+
+
+def _first_argument(args, flags, with_value):
+    """The first argument that is not an option, and whether it is sure that no option takes it."""
+    before = ""
+    for arg in args:
+        if arg == "--":
+            before = ""
+        elif arg.startswith("-"):
+            before = arg
+        elif before in with_value:
+            before = ""
+        else:
+            return arg, _takes_no_value(before, flags)
+    return None, True
+
+
+def _takes_no_value(option, flags):
+    return not option.startswith("-") or "=" in option or bool(flags.fullmatch(option))
 
 
 def _option(args, *names):
@@ -898,13 +1060,19 @@ def _package_manager(repo, folder, manager, args):
 
 def _python(repo, folder, args):
     while args and args[0].startswith("-") and args[0] not in ("-m", "-c"):
-        args = args[1:]
+        args = args[2:] if args[0] in ("-W", "-X") else args[1:]
     if args[:1] == ["-m"] and len(args) > 1:
         if args[1] == "pip":
             return _pip(repo, folder, args[2:])
         if args[1] in SERVERS:
             return _server(repo, folder, args[2:])
-        return _module(repo, folder, args[1])
+        if args[1] == "pytest":
+            return _pytest(repo, folder, args[2:])
+        found, home = (
+            _module(repo, folder, args[1]),
+            _module_home(repo, folder, args[1]),
+        )
+        return repo.with_options(found, args[2:], home) if home else found
     if not args or args[0] == "-c" or _VERSION.fullmatch(args[0]):
         return UNKNOWN, "it runs no file"
     found = repo.find(folder, args[0])
@@ -913,6 +1081,24 @@ def _python(repo, folder, args):
         if found[0] == OK
         else found
     )
+
+
+def _module_home(repo, folder, module):
+    """The file or the folder of a module of the repository, or None."""
+    for base in (folder, posixpath.join(folder, "src")):
+        full = posixpath.join(base, module.replace(".", "/"))
+        for home in (full, full + ".py"):
+            if home in repo.folders or home in repo.files:
+                return home
+    return None
+
+
+def _pytest(repo, folder, args):
+    for arg in _arguments(args, _PYTEST_FLAGS):
+        verdict, why = repo.find(folder, arg.partition("::")[0])
+        if verdict != OK:
+            return verdict, why
+    return _installed(repo, ["pytest"])
 
 
 def _module(repo, folder, module):
@@ -1007,12 +1193,14 @@ def _server(repo, folder, args):
 def _run_file(repo, folder, args):
     if not args or args[0] in ("-c", "-e", "-p", "--eval", "--version", "-v"):
         return UNKNOWN, "it runs no file"
-    files = _positional(args)
-    if not files or _VERSION.fullmatch(files[0]):
+    file, is_sure = _first_argument(args, _RUNNER_FLAGS, _RUNNER_VALUES)
+    if not file or _VERSION.fullmatch(file):
         return UNKNOWN, "it runs no file"
-    verdict = repo.find(folder, files[0])
-    if verdict[0] == ERROR and repo.find(folder, files[0] + ".js")[0] == OK:
-        return OK, f"{files[0]}.js exists"
+    verdict = repo.find(folder, file)
+    if verdict[0] == ERROR and repo.find(folder, file + ".js")[0] == OK:
+        return OK, f"{file}.js exists"
+    if verdict[0] == ERROR and not is_sure:
+        return UNKNOWN, f"{file} may be the value of an option"
     return verdict
 
 
@@ -1045,21 +1233,32 @@ def _make(repo, folder, args):
 
 
 def _compose(repo, folder, args):
-    files = _option(args, "-f", "--file")
+    start = 0
+    while start < len(args) and args[start].startswith("-"):
+        start += 2 if args[start] in _COMPOSE_GLOBAL_VALUES else 1
+    files = _option(args[:start], "-f", "--file")
     if files:
         verdict, why = _worst(repo.find(folder, file) for file in files)
     else:
         verdict, why = repo.find_any(folder, COMPOSE_FILES, "Compose file")
     if verdict != OK:
         return verdict, why
-    options = "-f --file -p --project-name --profile --env-file --tail -n --scale -e --env -u --user -w -t"
-    words = _positional(args, options.split())
-    if not words or words[0] not in COMPOSE_WITH_SERVICES:
+    action, args = "".join(args[start : start + 1]), args[start + 1 :]
+    if action not in COMPOSE_WITH_SERVICES:
         return verdict, why
-    services = words[1:2] if words[0] in ("exec", "run") else words[1:]
     used = [_join(folder, file) for file in files or COMPOSE_FILES]
     texts = [repo.text(file) for file in used if file in repo.files]
     known = set().union(*map(_services, texts))
+    if action in ("exec", "run"):
+        args = ["-i" if _COMPOSE_TTY.fullmatch(arg) else arg for arg in args]
+        service, is_sure = _first_argument(args, _COMPOSE_FLAGS, _COMPOSE_VALUES)
+        if not is_sure and service not in known:
+            return UNKNOWN, f"{service} may be the value of an option"
+        services = [service] if service else []
+    else:
+        if action == "logs":
+            args = ["-f" if _COMPOSE_TTY.fullmatch(arg) else arg for arg in args]
+        services = _arguments(args, _COMPOSE_FLAGS)
     for service in services:
         if service in known:
             continue
@@ -1158,10 +1357,10 @@ def _shown(words):
         elif words[0] in ("mysql", "mysqldump", "mariadb") and re.match(r"-p.", word):
             word = "-p" + _PLACEHOLDER
         hide = not hide and bool(_SENSITIVE.fullmatch(word))
-        shown.append(re.sub(r"(://)[^\s/@]+@", r"\1" + _PLACEHOLDER + "@", word))
+        shown.append(without_credentials(word))
     return "`" + _short(" ".join(shown).replace("`", "'")) + "`"
 
 
 def _short(text):
-    text = " ".join(text.split())
+    text = without_credentials(" ".join(text.split()))
     return text if len(text) <= 80 else text[:79] + _PLACEHOLDER
