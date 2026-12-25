@@ -266,3 +266,19 @@ Spec 001: `docs/specs/001-init/`. Las fases 3 y 4 (`batch`, PR automáticos, `up
 - **Test-First:** no (es criterio de redacción; se evalúa en DOC-015)
 - **Verify:** `test -s plugin/skills/writing/SKILL.md && bash .uak/bin/uak lint`
 - **Next step:** cambiar la sección 5 de `plugin/skills/writing/SKILL.md`
+
+## DOC-017 · El detector de Python atiende las notas de su revisión
+
+- **Type:** bug
+- **Priority:** P1
+- **Estimate:** 1 h
+- **Rubric / Spec:** `docs/specs/001-init/spec.md`
+- **Depends on:** DOC-005
+- **Paths:** plugin/scripts/docfiel/detectors/python.py, tests/test_detect_python.py
+- **Acceptance:**
+  - una constante que un `import *` posterior puede cambiar no produce un hecho detectado
+  - un `requires-python` muy largo no retrasa el escaneo
+  - un archivo de `requirements/` con nombre desconocido queda como `not_detected`, no se omite en silencio
+- **Tests:** a_star_import_makes_constants_unknown, a_long_version_does_not_hang_the_scan, an_unknown_requirements_file_is_not_detected
+- **Verify:** `uv run pytest -q tests/test_detect_python.py`
+- **Next step:** escribir los tres tests
