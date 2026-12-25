@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "sections": [
+    {
+      "id": "install",
+      "file": "README.md",
+      "content_hash": "158717690208315309cae94c00d3b68c852cdd565f6ba383daaf93c47ca2bdd4",
+      "facts": {
+        "dependency:pyproject.toml:fastapi": "f80d4224c1c2d3e989fcd09ad0258acefaa371f08ad7ced132d3189ed9dd1974",
+        "script:web/package.json:dev": "c21bc406ec8cb1661ea570e9e08ecb279dfdba0c6259eaac85caa9af5fae417a"
+      }
+    },
+    {
+      "id": "configuration",
+      "file": "README.md",
+      "content_hash": "6d321d2c3d27944dcbbeec79718fba2bb0259fc975e421bef9dfaa480ff160a0",
+      "facts": {
+        "env_var:app/settings.py:DATABASE_URL": "6f36e5547124ebefaaa34534cbe0395fde280a57336c6b23269095330ace57b7"
+      }
+    }
+  ]
+}

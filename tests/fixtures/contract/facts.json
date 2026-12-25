@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "facts": [
+    {
+      "id": "dependency:pyproject.toml:fastapi",
+      "kind": "dependency",
+      "value": "fastapi",
+      "file": "pyproject.toml",
+      "line": 6,
+      "confidence": "detected"
+    },
+    {
+      "id": "env_var:app/settings.py:DATABASE_URL",
+      "kind": "env_var",
+      "value": "DATABASE_URL",
+      "file": "app/settings.py",
+      "line": 12,
+      "confidence": "detected"
+    },
+    {
+      "id": "route:app/main.py:GET /items/{id}",
+      "kind": "route",
+      "value": "GET /items/{id}",
+      "file": "app/main.py",
+      "line": 21,
+      "confidence": "detected"
+    },
+    {
+      "id": "script:web/package.json:dev",
+      "kind": "script",
+      "value": "dev",
+      "file": "web/package.json",
+      "line": 5,
+      "confidence": "detected"
+    },
+    {
+      "id": "framework:worker/pyproject.toml:",
+      "kind": "framework",
+      "value": null,
+      "file": "worker/pyproject.toml",
+      "line": 1,
+      "confidence": "not_detected"
+    }
+  ]
+}
