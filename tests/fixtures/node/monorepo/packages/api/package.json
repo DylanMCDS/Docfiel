@@ -1,0 +1,5 @@
+{
+  "name": "@demo/api",
+  "scripts": { "dev": "node src/index.js" },
+  "dependencies": { "express": "5.1.0" }
+}
