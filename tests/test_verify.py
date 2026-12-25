@@ -359,7 +359,7 @@ def test_the_language_is_not_written_through_a_link(committed, capsys, tmp_path)
 def test_the_error_of_a_check_does_not_show_what_it_was_reading(repo, capsys, tmp_path, monkeypatch):
     extra = tmp_path / "extra"
     extra.mkdir()
-    (extra / "zz_bad.py").write_text(
+    (extra / "zz_decode.py").write_text(
         f"def check(root, docs, facts):\n    (b'{FAKE_TOKEN}' + bytes([255])).decode()\n"
     )
     monkeypatch.setattr(docfiel.checks, "__path__", [str(extra)])
