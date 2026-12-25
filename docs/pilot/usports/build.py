@@ -4,6 +4,7 @@ Uso: python3 build.py CARPETA_CON_LOS_TTF
 Los TTF (Big Shoulders Display y Manrope, OFL 1.1) salen de worker/usports/assets de USports.
 Necesita fontTools, solo para convertir el texto en trazos; los SVG no dependen de nada.
 """
+import json
 import math
 import random
 import sys
@@ -69,7 +70,7 @@ def ball(r, t):
             '<path d="M-10 0H10M0-10V10M-7-7C-4-4-4 4-7 7M7-7C4-4 4 4 7 7"/></g>')
 
 
-def foco(t, dark, big, body, code=False):
+def foco(t, dark, big, body):
     """El revelado del check-in: puntos de pose -> escaneo -> avatar que bota el balón."""
     J = dict(head=(900, 116), neck=(900, 168), ls=(848, 194), rs=(952, 194), le=(806, 262), lh=(826, 326), re=(1000, 252),
              rh=(1032, 312), lp=(872, 318), rp=(928, 318), lk=(838, 402), rk=(958, 398), la=(850, 490), ra=(964, 490))
@@ -101,15 +102,13 @@ def foco(t, dark, big, body, code=False):
 <ellipse cx="900" cy="508" rx="300" ry="50" fill="url(#pool)"/><ellipse cx="900" cy="508" rx="246" ry="34" fill="none" stroke="{t['glow']}" stroke-width="16" opacity=".16"/>"""
     else:
         # De día no hay foco: sol bajo y sombra larga.
-        light = f"""<path d="M0 470H{W}V{H}H0Z" fill="{t['surface']}"/><g class="cast"><g transform="translate(900 508) skewX(-74) scale(1 -.13) translate(-900 -508)" opacity=".2" fill="none" stroke="{t['text']}" stroke-linecap="round" stroke-linejoin="round"><path d="{seg('lp', 'lk', 'la')}{seg('rp', 'rk', 'ra')}" stroke-width="42"/><path d="{seg('ls', 'le', 'lh')}{seg('rs', 're', 'rh')}" stroke-width="28"/><path d="M880 210V310H920V210Z" stroke-width="70"/><path d="M900 110V122" stroke-width="72"/></g></g>"""
+        light = f"""<path d="M0 470H{W}V{H}H0Z" fill="{t['surface']}"/><g transform="translate(900 508) skewX(-74) scale(1 -.13) translate(-900 -508)" opacity=".2" fill="none" stroke="{t['text']}" stroke-linecap="round" stroke-linejoin="round"><path d="{seg('lp', 'lk', 'la')}{seg('rp', 'rk', 'ra')}" stroke-width="42"/><path d="{seg('ls', 'le', 'lh')}{seg('rs', 're', 'rh')}" stroke-width="28"/><path d="M880 210V310H920V210Z" stroke-width="70"/><path d="M900 110V122" stroke-width="72"/></g>"""
     size = big.fit("USPORTS", 540)
     text = f"""<path d="{big.path('USPORTS', 60, 290, size)}" fill="{t['text']}"/>
 <g fill="{t['text']}"><path d="{body.path('Your court. Your avatar.', 64, 366, 44)}"/><path d="{body.path('Your numbers.', 64, 422, 44)}"/></g>"""
     defs = f"""<linearGradient id="cone" x1="0" y1="0" x2="0" y2="1"><stop stop-color="{t['glow']}" stop-opacity=".42"/><stop offset="1" stop-color="{t['glow']}" stop-opacity=".03"/></linearGradient>
 <radialGradient id="pool"><stop stop-color="{t['glow']}" stop-opacity=".34"/><stop offset="1" stop-color="{t['glow']}" stop-opacity="0"/></radialGradient>
 <clipPath id="scan"><rect class="wipe" x="560" y="40" width="640" height="490"/></clipPath>"""
-    if code:
-        return fichaje(t, dark, big, body, light, avatar, defs, J)
     css = """.wipe{animation:wipe 9s linear infinite;transform-origin:0 40px}.beam{animation:beam 9s linear infinite}.pose{animation:pose 9s linear infinite}
 .ball{animation:drib .9s cubic-bezier(.5,0,.9,.6) infinite alternate}.arm{animation:arm .9s cubic-bezier(.5,0,.9,.6) infinite alternate;transform-origin:1000px 252px}
 @keyframes wipe{0%,8%{transform:scaleY(0)}30%,96%{transform:scaleY(1)}100%{transform:scaleY(0)}}
@@ -123,28 +122,17 @@ def foco(t, dark, big, body, code=False):
     return svg("USports", "A scan line turns a player's pose points into an avatar dribbling a basketball on a painted court circle.", css, b, t, defs)
 
 
-def fichaje(t, dark, big, body, light, avatar, defs, J):
-    """A + C: el QR de la cancha se vuelve mosaico de quien juega, y el escaneo lo convierte en avatar."""
+def fichaje(t, dark, big, body):
+    """A + C con el avatar 3D de USports: el QR forma su silueta y el escaneo lo revela botando el balón."""
+    av = json.loads((OUT / "avatar3d" / "avatar.json").read_text())
     G, c, ox, oy = 37, 12, 678, 36
+    k, ax, ay = .95, 900 - 210 * .95, -3  # escala y posición del avatar: los pies caen en el círculo
     rnd = random.Random(7)
-    skin = "#A8643C"
-
-    def near(x, y, *names):
-        best = 1e9
-        for a, b in zip(names, names[1:]):
-            (ax, ay), (bx, by) = J[a], J[b]
-            dx, dy = bx - ax, by - ay
-            u = max(0, min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy)))
-            best = min(best, math.hypot(x - ax - u * dx, y - ay - u * dy))
-        return best
 
     def inside(x, y):
-        """Si ese punto cae dentro del avatar o del balón."""
-        return (math.hypot(x - 1046, y - 352) < 31 or (abs(x - 900) < 36 and 64 < y < 158) or (abs(x - 900) < 15 and 150 < y < 180)
-                or (abs(x - 900) < 54 and 174 < y < 318)
-                or (300 < y < 400 and abs(x - 900) < 44 + (y - 300) * .42 and not (y > 345 and abs(x - 900) < (y - 340) * .5))
-                or near(x, y, "ls", "le", "lh") < 14 or near(x, y, "rs", "re", "rh") < 14
-                or near(x, y, "lp", "lk", "la") < 19 or near(x, y, "rp", "rk", "ra") < 19)
+        """Si ese punto cae dentro del avatar o del balón en el primer fotograma."""
+        u, v = int((x - ax) / k / 4), int((y - ay) / k / 4)
+        return 0 <= v < len(av["mask"]) and 0 <= u < len(av["mask"][0]) and av["mask"][v][u] == "1"
     finder = lambda x, y: (x < 8 and y < 8) or (x > G - 9 and y < 8) or (x < 8 and y > G - 9)
     # El mosaico baja dos filas más que el código: el avatar pisa la cancha.
     cells = [(x, y) for y in range(G + 2) for x in range(G) if inside(ox + (x + .5) * c, oy + (y + .5) * c)]
@@ -153,34 +141,57 @@ def fichaje(t, dark, big, body, light, avatar, defs, J):
     halo = lambda x, y: any((x + i, y + j) in taken for i in (-1, 0, 1) for j in (-1, 0, 1))
     rest = [q for q in free if not halo(*q) and rnd.random() < .4]
     src = rnd.sample([q for q in free if q not in set(rest)], len(cells))
-    sq = lambda x, y: f"M{ox + x * c} {oy + y * c}h{c - 1.4:.1f}v{c - 1.4:.1f}h-{c - 1.4:.1f}z"
+    s = c - 1.4
+    sq = lambda x, y: f"M{ox + x * c} {oy + y * c}h{s:.1f}v{s:.1f}h-{s:.1f}z"
     mods = "".join(f'<path d="{sq(x, y)}" style="--x:{(sx - x) * c}px;--y:{(sy - y) * c}px"/>' for (x, y), (sx, sy) in zip(cells, src))
     eyes = "".join(f'<path d="M{ox + x * c} {oy + y * c}h{7 * c}v{7 * c}h-{7 * c}zm{c} {c}v{5 * c}h{5 * c}v-{5 * c}zm{c} {c}h{3 * c}v{3 * c}h-{3 * c}z" fill-rule="evenodd"/>' for x, y in ((0, 0), (G - 7, 0), (0, G - 7)))
-    defs += '<clipPath id="below"><rect class="below" x="560" y="30" width="640" height="500"/></clipPath>'
-    css = f""".wipe{{animation:wipe 9s linear infinite;transform-origin:0 40px}}.below{{animation:below 9s linear infinite;transform-origin:0 530px}}
-.beam{{animation:beam 9s linear infinite}}.mos{{animation:mos 9s linear infinite}}.mos path{{animation:mod 9s cubic-bezier(.7,0,.2,1) infinite}}
-.rest{{animation:rest 9s linear infinite}}.show{{animation:show 9s linear infinite}}.pop{{animation:pop 9s linear infinite}}
-.ball{{animation:drib .9s cubic-bezier(.5,0,.9,.6) -1.2s infinite alternate}}.arm{{animation:arm .9s cubic-bezier(.5,0,.9,.6) -1.2s infinite alternate;transform-origin:1000px 252px}}
-.cast{{animation:cast 9s linear infinite}}
-@keyframes cast{{0%,22%{{opacity:0}}33%,92%{{opacity:1}}96%,100%{{opacity:0}}}}
+
+    # Dribleo: 14 botes por ciclo. Hasta que acaba el escaneo se ve quieto el fotograma 0.
+    n, cycles, start = len(av["frames"]), 14, 8
+    order = [*range(n), *range(n - 2, 0, -1)]
+    steps, dur = cycles * len(order), av["period"] * cycles
+    shown = [order[i % len(order)] if i >= start * len(order) else 0 for i in range(steps)]
+    figure, css_f = "", ""
+    for f, layers in enumerate(av["frames"]):
+        stops, last = "", None
+        for i, v in enumerate(shown):
+            if (v == f) != last:
+                last = v == f
+                stops += f"{i * 100 / steps:.2f}%{{visibility:{'visible' if last else 'hidden'}}}"
+        css_f += f".f{f}{{animation:f{f} {dur:.2f}s step-end infinite}}@keyframes f{f}{{{stops}100%{{visibility:{'visible' if shown[0] == f else 'hidden'}}}}}"
+        # El trazo del mismo color cierra las rendijas entre zonas.
+        paths = "".join(f'<path fill="{col}" stroke="{col}" d="{d}"/>' for col, d in layers)
+        figure += f'<g class="f{f}"{"" if f == 0 else " visibility=\"hidden\""}>{paths}</g>'
+    place = f'transform="translate({ax:.1f} {ay}) scale({k / 10})"'
+    ring = f'<ellipse cx="900" cy="506" rx="246" ry="36" fill="none" stroke="{t["court"]}" stroke-width="6"/>'
+    if dark:
+        light = f"""<path d="M842 0H958L1168 505H632Z" fill="url(#cone)"/><rect x="842" y="0" width="116" height="9" rx="4" fill="{t['glow']}"/>
+<ellipse cx="900" cy="506" rx="300" ry="50" fill="url(#pool)"/><ellipse cx="900" cy="506" rx="246" ry="36" fill="none" stroke="{t['glow']}" stroke-width="16" opacity=".16"/>{ring}
+<g class="cast"><ellipse cx="904" cy="506" rx="104" ry="13" fill="#000" opacity=".45"/></g>"""
+    else:
+        light = f"""<path d="M0 470H{W}V{H}H0Z" fill="{t['surface']}"/>{ring}<g class="cast"><g transform="translate(900 506) skewX(-74) scale(1 -.13) translate(-900 -506)" opacity=".2"><path {place} d="{av['silhouette']}" fill="{t['text']}"/></g></g>"""
+    defs = f"""<linearGradient id="cone" x1="0" y1="0" x2="0" y2="1"><stop stop-color="{t['glow']}" stop-opacity=".42"/><stop offset="1" stop-color="{t['glow']}" stop-opacity=".03"/></linearGradient>
+<radialGradient id="pool"><stop stop-color="{t['glow']}" stop-opacity=".34"/><stop offset="1" stop-color="{t['glow']}" stop-opacity="0"/></radialGradient>
+<clipPath id="scan"><rect class="wipe" x="560" y="30" width="640" height="500"/></clipPath><clipPath id="below"><rect class="below" x="560" y="30" width="640" height="500"/></clipPath>"""
+    a = f"{dur:.2f}s linear infinite"
+    css = f""".wipe{{animation:wipe {a};transform-origin:0 30px}}.below{{animation:below {a};transform-origin:0 530px}}.beam{{animation:beam {a}}}
+.mos{{animation:mos {a}}}.mos path{{animation:mod {dur:.2f}s cubic-bezier(.7,0,.2,1) infinite}}.rest{{animation:rest {a}}}.show{{animation:show {a}}}.cast{{animation:cast {a}}}
+@keyframes cast{{0%,22%{{opacity:0}}33%,93%{{opacity:1}}97%,100%{{opacity:0}}}}
 @keyframes mod{{0%,13%{{transform:translate(var(--x),var(--y))}}31%,94%{{transform:none}}95%,100%{{transform:translate(var(--x),var(--y))}}}}
 @keyframes mos{{0%,93%{{opacity:1}}94%,96%{{opacity:0}}100%{{opacity:1}}}}
 @keyframes rest{{0%,13%{{opacity:1}}31%,95%{{opacity:.16}}100%{{opacity:1}}}}
-@keyframes wipe{{0%,36%{{transform:scaleY(0)}}52%,97%{{transform:scaleY(1)}}98%,100%{{transform:scaleY(0)}}}}
-@keyframes below{{0%,36%{{transform:scaleY(1)}}52%,94%{{transform:scaleY(0)}}95%,100%{{transform:scaleY(1)}}}}
-@keyframes show{{0%,92%{{opacity:1}}96%,100%{{opacity:0}}}}
-@keyframes pop{{0%,46%{{opacity:0}}46.5%,92%{{opacity:1}}96%,100%{{opacity:0}}}}
-@keyframes beam{{0%,35.5%{{transform:none;opacity:0}}36%{{transform:none;opacity:1}}52%{{transform:translateY(490px);opacity:1}}53%,100%{{transform:translateY(490px);opacity:0}}}}
-@keyframes drib{{to{{transform:translateY(124px)}}}}@keyframes arm{{to{{transform:rotate(-9deg)}}}}"""
-    b = f"""{light}<ellipse cx="900" cy="508" rx="246" ry="34" fill="none" stroke="{t['court']}" stroke-width="6"/>
-<path class="rest" d="{''.join(sq(*q) for q in rest)}" fill="{t['text']}" opacity=".16"/><g fill="{t['text']}">{eyes}</g>
+@keyframes wipe{{0%,38%{{transform:scaleY(0)}}56%,97%{{transform:scaleY(1)}}98%,100%{{transform:scaleY(0)}}}}
+@keyframes below{{0%,38%{{transform:scaleY(1)}}56%,94%{{transform:scaleY(0)}}95%,100%{{transform:scaleY(1)}}}}
+@keyframes show{{0%,93%{{opacity:1}}97%,100%{{opacity:0}}}}
+@keyframes beam{{0%,37.5%{{transform:none;opacity:0}}38%{{transform:none;opacity:1}}56%{{transform:translateY(500px);opacity:1}}57%,100%{{transform:translateY(500px);opacity:0}}}}
+{css_f}"""
+    b = f"""{light}<path class="rest" d="{''.join(sq(*q) for q in rest)}" fill="{t['text']}" opacity=".16"/><g fill="{t['text']}">{eyes}</g>
 <path d="{big.path('USPORTS', 60, 290, big.fit('USPORTS', 540))}" fill="{t['text']}"/>
 <g fill="{t['text']}"><path d="{body.path('Scan in.', 64, 366, 46)}"/><path d="{body.path('Play as your avatar.', 64, 424, 46)}"/></g>
 <g clip-path="url(#below)"><g class="mos" fill="{t['text']}" opacity="0">{mods}</g></g>
-<g class="show"><g clip-path="url(#scan)">{avatar}</g></g>
-<g class="pop"><g transform="translate(1046 352)"><g class="ball">{ball(31, t)}</g></g></g>
-<g class="beam" opacity="0"><rect x="660" y="36" width="480" height="6" rx="3" fill="{t['accent']}"/></g>"""
-    return svg("USports", "The modules of a QR code rearrange into a player, and a scan line turns that player into an avatar dribbling a basketball.", css, b, t, defs)
+<g class="show"><g clip-path="url(#scan)"><g {place} stroke-width="5" stroke-linejoin="round">{figure}</g></g></g>
+<g class="beam" opacity="0"><rect x="660" y="27" width="480" height="6" rx="3" fill="{t['accent']}"/></g>"""
+    return svg("USports", "The modules of a QR code rearrange into a player, and a scan line turns that player into a 3D avatar dribbling a basketball.", css, b, t, defs)
 
 
 def rastro(t, dark, big, body):
@@ -291,7 +302,7 @@ def codigo(t, dark, big, body):
 if __name__ == "__main__":
     fonts = Path(sys.argv[1])
     big, body = Face(fonts / "BigShouldersDisplay-var.ttf", 800), Face(fonts / "Manrope-var.ttf", 700)
-    for name, draw in (("fichaje", lambda *a: foco(*a, code=True)), ("foco", foco), ("rastro", rastro), ("codigo", codigo)):
+    for name, draw in (("fichaje", fichaje), ("foco", foco), ("rastro", rastro), ("codigo", codigo)):
         for theme, t in THEMES.items():
             f = OUT / f"{name}-{theme}.svg"
             f.write_text(draw(t, theme == "dark", big, body), encoding="utf-8")

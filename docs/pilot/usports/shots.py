@@ -21,7 +21,7 @@ def frames(engine, out):
         pg = b.new_page(viewport={"width": 2400, "height": 560})
         pg.goto(sheet.as_uri())
         last = 0
-        for ms in (300, 2000, 4000, 6000):
+        for ms in (300, 2100, 4500, 6000, 6250):
             pg.wait_for_timeout(ms - last)
             last = ms
             pg.screenshot(path=out / f"{engine}-{ms}.png")
