@@ -1,0 +1,605 @@
+#!/usr/bin/env bash
+# UAK_SMOKE_SCOPE: syntax + secrets + product (.uak/bin/smoke-project); --package-only/--full add the kit suite.
+# Why: uak merge runs this smoke on every merge; the kit suite takes minutes and does not test the product.
+set -eu
+root=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
+cd "$root"
+mode=product
+jobs=''
+affected='' base_ref='' list_only=''
+usage() { printf '%s\n' 'Usage: .uak/bin/smoke [--package-only|--full] [--jobs N|auto] [--affected [BASE] [--list]]  (--affected: lint, secrets, the task Verify and only the tests the diff against BASE touches or names; --list prints the choice and stops; the merge gate never passes it)' >&2; exit 2; }
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --package-only) mode=package; shift ;;
+    --full) mode=full; shift ;;
+    --affected)
+      affected=1; shift
+      if [ "$#" -gt 0 ]; then case "$1" in -*) ;; *) base_ref=$1; shift ;; esac; fi ;;
+    --list) list_only=1; shift ;;
+    --jobs) [ "$#" -ge 2 ] || usage; jobs=$2; shift 2 ;;
+    --jobs=*) jobs=${1#--jobs=}; shift ;;
+    *) if [ -n "$affected" ] && [ -z "$base_ref" ]; then base_ref=$1; shift; else usage; fi ;;
+  esac
+done
+[ -z "$list_only" ] || [ -n "$affected" ] || usage
+# --affected is the shortcut for a person or an agent calling smoke by hand (UAK-129); it is an argument only, so nothing an
+# agent exports makes the merge gate's run partial. It runs the package suite, never the product smoke.
+[ -z "$affected" ] || [ "$mode" != product ] || mode=package
+for script in .uak/bin/uak .uak/bin/uak-coordination .uak/bin/guard .uak/bin/doctor .uak/bin/graph .uak/bin/loop .uak/bin/board .uak/bin/stats .uak/bin/up .uak/bin/demo .uak/bin/policy .uak/bin/secret-scan .uak/bin/wt .uak/bin/q .uak/bin/hook .uak/bin/tokens .uak/bin/map .uak/bin/cap .uak/bin/clock .uak/bin/skill .uak/bin/lib/*.sh .githooks/pre-commit; do
+  [ ! -f "$script" ] || bash -n "$script"
+done
+if git rev-parse --show-toplevel >/dev/null 2>&1; then
+  bash .uak/bin/secret-scan --tracked
+else
+  bash .uak/bin/secret-scan --directory "$root"
+fi
+# A light install (UAK-127) has no .uak/tests: the kit's protocol suite runs in the kit's repository (install.sh --with-tests
+# puts it here). This project's own checks above and the product smoke below still run.
+if [ ! -d .uak/tests ]; then
+  printf '%s\n' "The kit's protocol suite runs in the kit's repository (install.sh --with-tests puts it here); this smoke ran the project's own checks."
+  case "$mode" in full) mode=product;; package) mode=light;; esac
+fi
+if [ "$mode" != product ] && [ "$mode" != light ]; then
+  python_runtime=''
+  for candidate in python3 python; do
+    if command -v "$candidate" >/dev/null 2>&1 && "$candidate" -c 'import sys; assert sys.version_info >= (3, 8)' >/dev/null 2>&1; then
+      python_runtime=$candidate
+      break
+    fi
+  done
+  [ -n "$python_runtime" ] || { printf '%s\n' 'PACKAGE_UNVERIFIED: tests need Python 3.8+ (standard library).' >&2; exit 2; }
+  smoke_py_io=${PYTHONIOENCODING+=$PYTHONIOENCODING} smoke_py_utf8=${PYTHONUTF8+=$PYTHONUTF8}; PYTHONIOENCODING=utf-8; PYTHONUTF8=1; export PYTHONIOENCODING PYTHONUTF8  # a Windows console is cp1252: "→" crashed a print
+  # Every .uak/tests/test_*.py, in C order: a new test file runs here with no edit (kit_lint checks the discovery).
+  # shellcheck disable=SC2012
+  tests=$(LC_ALL=C ls -1 .uak/tests 2>/dev/null | LC_ALL=C grep -E '^test_[A-Za-z0-9_]+[.]py$' || :)
+  [ -n "$tests" ] || { printf '%s\n' 'PACKAGE_UNVERIFIED: no .uak/tests/test_*.py found.' >&2; exit 2; }
+  # UAK-267. The rule: a test file that needs a test_* module .uak/tests does not have is left out when its content is a
+  # version the kit shipped (its Git blob hash, as it is or without CRs, is in .uak/settings/known-files.txt), or when the
+  # missing module is test_hack, the kit suite's helper, imported by a statement that runs when the file loads (directly or
+  # through present files). Every other file runs, and a failing import fails loudly. Why: a kit test kept by a light install
+  # (prune_known keeps the ones the project edited) without test_hack dies with ModuleNotFoundError, which says nothing about
+  # the project (v6.9.0); but a gate must never hide a project's own test, so the import of any other module is no reason
+  # unless the content is the kit's (identity by content, never by name), and an import of test_hack counts only when it runs
+  # at load: at module level, in a try's body (guard rules below), else or finally, a with, a class or `if __name__ ==
+  # "__main__":`; never in a function, another if (`if False:`, TYPE_CHECKING), a loop or an except. Known limit: known-files
+  # holds hashes, not names, so a kit test the project edited whose missing module is another kit module (test_setup_planning)
+  # cannot be shown to be the kit's: it runs and fails loudly. When the list cannot be read (missing, not a file, unreadable,
+  # no hash, a line that is not a hash) the content cannot be checked: only the test_hack rule leaves files out, said in one
+  # line. Only the files the import rule would leave out are hashed. A file needs a module when the import is read by parsing (ast),
+  # never by text: any `import test_x`, `from test_x import y`, `importlib.import_module("test_x")` or `__import__("test_x")`
+  # with a literal, at any depth (a function's import fails when its case runs), of a test_* module .uak/tests has neither
+  # as test_x.py nor as a folder; and a file that imports a present module that is itself left out. An import in the body
+  # of a try that catches ImportError (or a broader class, or bare) is guarded: the file deals with the absence itself and
+  # runs. A comment, a docstring, `pkg.test_x`, a relative import, a computed name and a file that does not parse are no
+  # import: they run, and a failure is loud. With every module present (the kit's repository, install.sh --with-tests)
+  # nothing is left out and every file runs. The files read are the ones this run would run (every file for --affected, so
+  # that it names what it leaves out whatever the diff), and what they import; the merge gate's "none affected" reads none.
+  left_out=0 left_mods='' gate_none='' verify_ran='' n_picked='' n_all='' ran_files=0 zero_names='' not_run=''
+  smoke_clean='for d in "${aw:-}" "${work:-}" "${capd:-}"; do [ -z "$d" ] || rm -rf "$d"; done'
+  leave_code='import ast, hashlib, os, sys
+CATCH = ("ImportError", "ModuleNotFoundError", "Exception", "BaseException")
+def catches(h):
+    if h.type is None:
+        return True
+    for n in (h.type.elts if isinstance(h.type, ast.Tuple) else [h.type]):
+        if (n.id if isinstance(n, ast.Name) else getattr(n, "attr", "")) in CATCH:
+            return True
+    return False
+def present(m):
+    return os.path.isfile(m + ".py") or os.path.isdir(m)
+def imports(path):
+    try:
+        with open(path, "rb") as fh:
+            tree = ast.parse(fh.read(), path)
+    except Exception:
+        return [], []
+    found, stack = set(), [(tree, False)]
+    while stack:
+        node, guarded = stack.pop()
+        if isinstance(node, ast.Try) or node.__class__.__name__ == "TryStar":
+            inner = guarded or any(catches(h) for h in node.handlers)
+            stack.extend((st, inner) for st in node.body)
+            stack.extend((st, guarded) for st in node.handlers + node.orelse + node.finalbody)
+            continue
+        names = []
+        if isinstance(node, ast.Import):
+            names = [a.name for a in node.names]
+        elif isinstance(node, ast.ImportFrom) and not node.level and node.module:
+            names = [node.module]
+        elif isinstance(node, ast.Call) and node.args and isinstance(node.args[0], ast.Constant) and isinstance(node.args[0].value, str):
+            f = node.func
+            if (f.attr if isinstance(f, ast.Attribute) else getattr(f, "id", "")) in ("import_module", "__import__"):
+                names = [node.args[0].value]
+        for name in names:
+            top = name.split(".")[0]
+            if top.startswith("test_") and not guarded:
+                found.add(top)
+        stack.extend((child, guarded) for child in ast.iter_child_nodes(node))
+    return sorted(found), sorted(loads(tree.body, False))
+def main_guard(t):
+    if not (isinstance(t, ast.Compare) and len(t.ops) == 1 and isinstance(t.ops[0], ast.Eq)):
+        return False
+    pair = [t.left, t.comparators[0]]
+    return any(isinstance(x, ast.Name) and x.id == "__name__" for x in pair) and any(isinstance(x, ast.Constant) and x.value == "__main__" for x in pair)
+def loads(body, guarded):
+    out = set()
+    for st in body:
+        if isinstance(st, ast.Try) or st.__class__.__name__ == "TryStar":
+            out |= loads(st.body, guarded or any(catches(h) for h in st.handlers))
+            out |= loads(st.orelse + st.finalbody, guarded)
+            continue
+        if isinstance(st, (ast.With, ast.ClassDef)) or (isinstance(st, ast.If) and main_guard(st.test)):
+            out |= loads(st.body, guarded)
+            continue
+        names = []
+        if isinstance(st, ast.Import):
+            names = [a.name for a in st.names]
+        elif isinstance(st, ast.ImportFrom) and not st.level and st.module:
+            names = [st.module]
+        elif isinstance(st, (ast.Expr, ast.Assign)) and isinstance(st.value, ast.Call):
+            c = st.value
+            f = c.func
+            if c.args and isinstance(c.args[0], ast.Constant) and isinstance(c.args[0].value, str) and (f.attr if isinstance(f, ast.Attribute) else getattr(f, "id", "")) in ("import_module", "__import__"):
+                names = [c.args[0].value]
+        out.update(n.split(".")[0] for n in names if n.split(".")[0].startswith("test_") and not guarded)
+    return out
+HELPER, files = sys.argv[1], sys.argv[2:]
+graph, lgraph, todo = {}, {}, [f[:-3] for f in files]
+while todo:
+    n = todo.pop()
+    if n in graph:
+        continue
+    p = n + ".py" if os.path.isfile(n + ".py") else os.path.join(n, "__init__.py")
+    graph[n], lgraph[n] = imports(p) if os.path.isfile(p) else ([], [])
+    todo.extend(m for m in graph[n] if present(m) and m not in graph)
+why, changed = {}, True
+while changed:
+    changed = False
+    for n in sorted(graph):
+        for m in ([] if n in why else graph[n]):
+            if not present(m) or m in why:
+                why[n] = (m, why[m][1] if m in why else m)
+                changed = True
+                break
+helper_why, changed = {}, not present(HELPER)
+while changed:
+    changed = False
+    for n in sorted(graph):
+        for m in ([] if n in helper_why else lgraph[n]):
+            if m == HELPER or (present(m) and m in helper_why):
+                helper_why[n] = (m, HELPER)
+                changed = True
+                break
+def blob(data):
+    return hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()
+def shipped(path):
+    if not os.path.lexists(path):
+        return None, "is missing"
+    if not os.path.isfile(path):
+        return None, "is a directory" if os.path.isdir(path) else "is not a regular file"
+    try:
+        with open(path, "rb") as fh:
+            lines = fh.read().decode("ascii", "replace").splitlines()
+    except Exception:
+        return None, "cannot be read"
+    hashes, bad = set(), 0
+    for line in lines:
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        if len(line) == 40 and not line.strip("0123456789abcdef"):
+            hashes.add(line)
+        else:
+            bad += 1
+    if bad:
+        return None, "is damaged (%d of its lines are not a hash)" % bad
+    return (hashes, None) if hashes else (None, "lists no hash")
+def kit_file(f, hashes):
+    try:
+        with open(f, "rb") as fh:
+            data = fh.read()
+    except Exception:
+        return False
+    return blob(data) in hashes or blob(data.replace(b"\r", b"")) in hashes
+cand = [f for f in files if f[:-3] in why]
+hashes, broken = shipped(os.path.join("..", "settings", "known-files.txt")) if cand else (None, None)
+if broken:
+    print("U %d %s" % (len([f for f in cand if f[:-3] not in helper_why]), broken))
+for f in files:
+    n = f[:-3]
+    if n in why and hashes and kit_file(f, hashes):
+        print("L %s shipped %s %s" % (f, why[n][0], why[n][1]))
+    elif n in helper_why:
+        print("L %s helper %s %s" % (f, helper_why[n][0], helper_why[n][1]))
+    else:
+        print("K " + f)
+print("END")'
+  helper=test_hack   # the kit suite's helper: present, the suite is here (no literal path: kit_lint refuses a test file named by hand)
+  said_no_case() { tr -d '\r' < "$1" | grep -E '^[A-Z0-9_]+_RESULT PASS( |$)' | grep -qE '(^| )passed=0( |$)'; }
+  leave_out_unrunnable() {
+    [ -n "$tests" ] || return 0
+    leave=$(cd .uak/tests && "$python_runtime" -I -c "$leave_code" "$helper" $tests 2>/dev/null | tr -d '\r' || :)
+    # No END line: the reader broke. Nothing is left out then: every file runs, and a failure is loud.
+    printf '%s\n' "$leave" | grep -qx END || return 0
+    kept=''
+    while read -r kind f clause via miss; do
+      case "$kind" in
+        K) kept="$kept $f" ;;
+        U) printf 'Left out by content: none: .uak/settings/known-files.txt %s, so no test file can be shown to be a version the kit shipped; a file that needs %s when it loads is still left out (that needs no list), and every other test file runs (%s import a test_* module .uak/tests does not have, and fail loudly if that import runs).\n' "$clause${via:+ $via}${miss:+ $miss}" "$helper" "$f" ;;
+        L)
+          at=''; [ "$clause" = shipped ] || at=' when it loads'
+          if [ "$via" = "$miss" ]; then need="imports $miss$at, which .uak/tests does not have"; else need="imports $via$at, which needs $miss, which .uak/tests does not have"; fi
+          if [ "$clause" = shipped ]; then
+            printf 'Left out: .uak/tests/%s %s: it is a kit test (its content is a version the kit shipped, .uak/settings/known-files.txt) and the kit'"'"'s suite runs in the kit'"'"'s repository.\n' "$f" "$need"
+          else
+            printf 'Left out: .uak/tests/%s %s: it needs %s, the kit'"'"'s suite helper, which a light install does not place (the kit'"'"'s suite runs in the kit'"'"'s repository).\n' "$f" "$need" "$helper"
+          fi
+          left_out=$((left_out + 1))
+          case ", $left_mods, " in *", $miss, "*) ;; *) left_mods=${left_mods:+$left_mods, }$miss ;; esac ;;
+      esac
+    done <<< "$leave"
+    tests=$kept
+  }
+  # CI runs the suite in shards (UAK-018: 15.6 min on one macOS job): UAK_SMOKE_TESTS names this shard's files, as
+  # `scripts/kit_lint.py --ci-shards` prints them. Every name must be a test found here, or the shard fails: a typo never
+  # runs less quietly. Unset (the merge gate, a laptop), every test runs.
+  # Merge-Smoke: affected with no affected test file (UAK-052): the merge gate says so with this internal variable (a token file only the gate creates), never
+  # with a value of UAK_SMOKE_TESTS, so a user's export cannot skip the suite. Lint and the rest of the gate still ran.
+  if [ -n "$affected" ]; then
+    # shellcheck disable=SC1091
+    . .uak/bin/lib/tests.sh
+    unset UAK_SMOKE_TESTS UAK_SMOKE_GATE_NONE   # a shard list or a stale token of the caller is not this run's choice (lesson #4)
+    leave_out_unrunnable   # before the choice: a left-out file is named whether the diff touches it or not
+    top=$(git rev-parse --show-toplevel 2>/dev/null) || { printf '%s\n' 'smoke --affected needs a Git checkout.' >&2; exit 2; }
+    prefix=$(git rev-parse --show-prefix)
+    if [ -z "$base_ref" ]; then
+      for c in origin/main main HEAD; do
+        if [ -z "$base_ref" ] && git rev-parse --verify -q "$c^{commit}" >/dev/null 2>&1; then base_ref=$c; fi
+      done
+    fi
+    git rev-parse --verify -q "$base_ref^{commit}" >/dev/null 2>&1 || { printf 'smoke --affected: no such base %s\n' "$base_ref" >&2; exit 2; }
+    mb=$(git merge-base "$base_ref" HEAD 2>/dev/null) || mb=$(git rev-parse "$base_ref^{commit}")
+    aw=$(mktemp -d "${TMPDIR:-/tmp}/uak-smoke-affected.XXXXXX")
+    trap "$smoke_clean" EXIT
+    # The branch's commits, the working tree and the files not yet added: what the author is about to hand over.
+    { git -C "$top" -c core.quotePath=false diff --name-only "$mb"; git -C "$top" -c core.quotePath=false ls-files -o --exclude-standard; } | LC_ALL=C sort -u |
+      while IFS= read -r p; do
+        [ -n "$p" ] || continue
+        case "$prefix" in '') printf '%s\n' "$p" ;; *) case "$p" in "$prefix"*) printf '%s\n' "${p#"$prefix"}" ;; *) printf '../%s\n' "$p" ;; esac ;; esac
+      done > "$aw/changed"
+    printf '%s\n' $tests > "$aw/tests"
+    n_all=$(grep -c . "$aw/tests" || :)
+    tf_affected_select "$root" "$aw/changed" "$aw/tests" > "$aw/sel"
+    printf 'Affected against %s (%s changed files):\n' "$base_ref" "$(grep -c . "$aw/changed" || :)"
+    if grep -q '^ALL' "$aw/sel"; then
+      picked=$tests n_picked=$n_all
+      printf '  all %s test files: %s\n' "$n_all" "$(sed -n 's/^ALL\t//p' "$aw/sel" | head -n 1)"
+    else
+      picked='' n_picked=0
+      while IFS="$(printf '\t')" read -r t why; do
+        [ -n "$t" ] || continue
+        if [ "$t" = - ]; then printf '  note: %s\n' "$why"; else printf '  %s: %s\n' "$t" "$why"; picked="$picked $t"; n_picked=$((n_picked + 1)); fi
+      done < "$aw/sel"
+    fi
+    printf 'Affected: %s of %s test files; left %s of %s test files for the merge gate (it runs the whole suite).\n' "$n_picked" "$n_all" "$((n_all - n_picked))" "$n_all"
+    [ -z "$list_only" ] || exit 0
+    tests=$picked
+    # The lint and the task's Verify run whatever the diff selected.
+    for c in "$root/../scripts/kit_lint.py" "$root/scripts/kit_lint.py"; do
+      if [ -f "$c" ]; then "$python_runtime" "$c" || { printf '%s\n' 'PACKAGE_FAIL: kit_lint.' >&2; exit 1; }; break; fi
+    done
+  elif [ -f "${UAK_SMOKE_GATE_NONE:-/nonexistent}" ] && [ "$(cat "$UAK_SMOKE_GATE_NONE" 2>/dev/null)" = affected-none ] && [ -z "${UAK_SMOKE_TESTS+set}" ]; then
+    printf 'Shard: 0 of %s test files (merge gate: no test file affected).\n' "$(printf '%s\n' $tests | wc -l | tr -d ' ')"
+    tests='' gate_none=1
+  elif [ -n "${UAK_SMOKE_TESTS+set}" ]; then
+    picked='' n_all=0 n_picked=0
+    for t in $tests; do n_all=$((n_all + 1)); done
+    set -f
+    for want in $UAK_SMOKE_TESTS; do
+      found=''
+      for t in $tests; do [ "$t" != "$want.py" ] || found=1; done
+      [ -n "$found" ] || { set +f; printf 'PACKAGE_UNVERIFIED: UAK_SMOKE_TESTS names %s: no .uak/tests/%s.py here.\n' "$want" "$want" >&2; exit 2; }
+      picked="$picked $want.py"; n_picked=$((n_picked + 1))
+    done
+    set +f
+    [ -n "$picked" ] || { printf '%s\n' 'PACKAGE_UNVERIFIED: UAK_SMOKE_TESTS is set and empty: no test to run.' >&2; exit 2; }
+    printf 'Shard: %s of %s test files (UAK_SMOKE_TESTS).\n' "$n_picked" "$n_all"
+    tests=$picked
+    leave_out_unrunnable   # after the choice: only the shard's files and what they import are read
+  else
+    leave_out_unrunnable
+  fi
+  # The shard list and the gate's none-signal are this run's choice, not the tests': a test that starts its own smoke
+  # inherited them and looked for files its package does not have. Why (v6.1.1 CI, the second time after lesson #4).
+  unset UAK_SMOKE_TESTS UAK_SMOKE_GATE_NONE
+  # UAK-054 parallel shards: --jobs N, else `Smoke-Jobs: N` in .uak/PROJECT.md (the kit's one reader), else 1. N = auto is the
+  # CPU count minus one, at most 4. Why (v6.1.0, v6.1.1): the whole suite ran serially on every merge, 10+ min.
+  if [ -z "$jobs" ] && [ -f ".uak/bin/lib/config.sh" ]; then
+    # shellcheck disable=SC1091
+    . ".uak/bin/lib/config.sh"
+    uak_cfg_var "$root/.uak/PROJECT.md" Smoke-Jobs 1; jobs=$CFG
+  fi
+  [ -n "$jobs" ] || jobs=1
+  if [ "$jobs" = auto ]; then
+    cpus=$( (nproc || sysctl -n hw.ncpu || printf '%s' "${NUMBER_OF_PROCESSORS:-1}") 2>/dev/null | head -n 1)
+    case "$cpus" in ''|*[!0-9]*) cpus=1 ;; esac
+    jobs=$((cpus - 1)); [ "$jobs" -le 4 ] || jobs=4; [ "$jobs" -ge 1 ] || jobs=1
+  fi
+  case "$jobs" in ''|*[!0-9]*|0|0[0-9]*) printf 'smoke: --jobs / Smoke-Jobs must be a number of 1 or more, or auto, not %s\n' "$jobs" >&2; exit 2 ;; esac
+  n_tests=$(printf '%s\n' $tests | grep -c . || :)
+  [ "$jobs" -le "$n_tests" ] || jobs=$n_tests
+  if [ "$jobs" -gt 1 ]; then
+    # Balance by the seconds the CI split already knows (scripts/kit_lint.py CI_SECONDS, source repository only): longest
+    # first, each file to the lightest shard. Without kit_lint every file counts the same.
+    lint=''
+    for c in "$root/../scripts/kit_lint.py" "$root/scripts/kit_lint.py"; do
+      if [ -z "$lint" ] && [ -f "$c" ]; then lint=$c; fi
+    done
+    work=$(mktemp -d "${TMPDIR:-/tmp}/uak-smoke-shards.XXXXXX")
+    trap "$smoke_clean" EXIT
+    secs=''
+    if [ -n "$lint" ]; then
+      secs=$(for t in $tests; do printf '%s\n' "${t%.py}"; done | "$python_runtime" -c 'import importlib.util as u, sys
+s = u.spec_from_file_location("kit_lint_for_smoke", sys.argv[1]); m = u.module_from_spec(s); s.loader.exec_module(m)
+for line in sys.stdin:
+    t = line.strip()
+    if t: print("%d %s" % (m.ci_seconds(t), t))' "$lint" 2>/dev/null || :)
+    fi
+    [ -n "$secs" ] || secs=$(for t in $tests; do printf '60 %s\n' "${t%.py}"; done)
+    printf '%s\n' "$secs" | LC_ALL=C sort -k1,1nr -k2,2 | awk -v n="$jobs" '
+      { best = 1; for (k = 2; k <= n; k++) if (load[k] < load[best]) best = k
+        load[best] += $1; print best, $2 ".py" }' > "$work/plan"
+    printf 'Jobs: %s shards of %s test files.\n' "$jobs" "$n_tests"
+    k=1; pids=''
+    while [ "$k" -le "$jobs" ]; do
+      mkdir -p "$work/shard$k/tmp" "$work/shard$k/home"
+      [ ! -f "${HOME:-/nonexistent}/.gitconfig" ] || cp "$HOME/.gitconfig" "$work/shard$k/home/.gitconfig" 2>/dev/null || :
+      list=$(awk -v k="$k" '$1 == k { print $2 }' "$work/plan")
+      (
+        TMPDIR="$work/shard$k/tmp" TEMP="$work/shard$k/tmp" TMP="$work/shard$k/tmp" HOME="$work/shard$k/home"
+        export TMPDIR TEMP TMP HOME
+        for t in $list; do
+          [ "$t" != test_v57_install.py ] || [ -f "$root/../install.sh" ] || { printf '%s\n' "$t" >> "$work/notrun$k"; continue; }
+          "$python_runtime" ".uak/tests/$t" --package "$root" > "$work/out$k" 2>&1 || { cat "$work/out$k"; exit 1; }
+          cat "$work/out$k"
+          printf '%s\n' "$t" >> "$work/ran$k"
+          if said_no_case "$work/out$k"; then printf '%s\n' "$t" >> "$work/zero$k"; fi
+        done
+      ) < /dev/null > "$work/shard$k.log" 2>&1 &
+      pids="$pids $!"; k=$((k + 1))
+    done
+    k=1; failed=''
+    for pid in $pids; do
+      if wait "$pid"; then
+        printf 'Shard %s of %s passed (%s).\n' "$k" "$jobs" "$(awk -v k="$k" '$1 == k { printf "%s ", $2 }' "$work/plan" | sed 's/ $//')"
+        cat "$work/shard$k.log"
+      else
+        failed="$failed $k"
+      fi
+      k=$((k + 1))
+    done
+    if [ -n "$failed" ]; then
+      for k in $failed; do
+        printf 'Shard %s of %s failed (%s); last 40 lines:\n' "$k" "$jobs" "$(awk -v k="$k" '$1 == k { printf "%s ", $2 }' "$work/plan" | sed 's/ $//')"
+        tail -n 40 "$work/shard$k.log"
+      done
+      printf 'PACKAGE_FAIL: shard%s failed.\n' "$failed" >&2
+      exit 1
+    fi
+    ran_files=$(cat "$work"/ran* 2>/dev/null | grep -c . || :)
+    zero_names=$(cat "$work"/zero* 2>/dev/null | tr '\n' ' ')
+    not_run=$(cat "$work"/notrun* 2>/dev/null | tr '\n' ' ')
+  else
+    # Outside the kit's suite (no test_hack.py, its helper: a light install) a file's output is kept and read once it ends,
+    # to see whether it ran a case; with the suite here every file prints as it runs, as before UAK-267.
+    capture=''
+    if [ ! -f ".uak/tests/$helper.py" ] && [ -n "$tests" ]; then
+      capd=$(mktemp -d "${TMPDIR:-/tmp}/uak-smoke-out.XXXXXX"); trap "$smoke_clean" EXIT; capture=1
+    fi
+    # Names are [A-Za-z0-9_.] only: plain word splitting, and stdin stays the caller's (a test may read it).
+    for t in $tests; do
+      # The installer lives next to the kit in the source repository, not in an installed project.
+      if [ "$t" = test_v57_install.py ] && [ ! -f "$root/../install.sh" ]; then not_run="$not_run $t"; continue; fi
+      if [ -n "$capture" ]; then
+        rc=0; "$python_runtime" ".uak/tests/$t" --package "$root" > "$capd/out" || rc=$?
+        cat "$capd/out"
+        [ "$rc" -eq 0 ] || exit "$rc"
+        if said_no_case "$capd/out"; then zero_names="$zero_names $t"; fi
+      else
+        "$python_runtime" ".uak/tests/$t" --package "$root"
+      fi
+      ran_files=$((ran_files + 1))
+    done
+  fi
+  if [ -n "$affected" ]; then
+    task=$(sed -n 's/^UAK_TASK=//p' "$top/.uak-env" "$root/.uak-env" 2>/dev/null | head -n 1 | tr -d '\r')
+    verify=''
+    for tf in "$top/.uak/TASKS.md" "$root/.uak/TASKS.md"; do
+      if [ -n "$task" ] && [ -z "$verify" ] && [ -f "$tf" ]; then
+        verify=$(awk -v id="$task" '/^## / { on = ($2 == id) } on { s = $0; gsub(/\*\*/, "", s); sub(/^[[:space:]]*-[[:space:]]*/, "", s)
+          if (index(s, "Verify:") == 1) { sub(/^Verify:[[:space:]]*/, "", s); print s; exit } }' "$tf")
+      fi
+    done
+    # uak-region:begin affected-verify · the task's Verify as amended: the claims' answer wins over .uak/TASKS.md (UAK-360).
+    # `plan --amend` writes the new Verify to the claims branch, not to TASKS.md, so an amended task ran the old command. What
+    # the loop above read stays only when the claims give none, and that is said once. As `uak red` reads it.
+    if [ -n "$task" ]; then
+      shown=$(unset UAK_JSON UAK_JSON_META; bash .uak/bin/uak status --task "$task" --full 2>&1) || :
+      amended=$(printf '%s\n' "$shown" | sed -n 's/^Verify: //p' | head -n 1)
+      if [ -n "$amended" ]; then verify=$amended
+      elif [ -n "$verify" ]; then
+        verify=$(printf '%s' "$verify" | tr -d '\r')   # a CRLF checkout of TASKS.md
+        # The claims were read when status names the task on a line of its own, or says that the published backlog lacks it.
+        if printf '%s\n' "$shown" | awk -v id="$task" '($1 == id && $2 == "|") || index($0, id " is not in TASKS.md") { f = 1 } END { exit !f }'; then
+          printf 'Verify read from .uak/TASKS.md: uak status shows no Verify for %s\n' "$task"
+        else printf '%s\n' 'Verify read from .uak/TASKS.md: claims could not be read, so an amended Verify is not seen'; fi
+      fi
+    fi
+    # uak-region:end affected-verify
+    # The roadmap of a coordinated repository lives on the claims branch, not in TASKS.md: ask uak, as `uak red` does.
+    if [ -n "$task" ] && [ -z "$verify" ]; then verify=$(bash .uak/bin/uak status --task "$task" --full 2>/dev/null | sed -n 's/^Verify: //p' | head -n 1); fi
+    verify=${verify#\`}; verify=${verify%\`}
+    if [ -n "$verify" ]; then
+      printf 'Verify (%s): %s\n' "$task" "$verify"
+      (cd "$top" && bash -c "$verify") || { printf 'PACKAGE_FAIL: the task Verify failed.\n' >&2; exit 1; }
+      verify_ran=1
+    else
+      printf '%s\n' 'Verify: no task in this checkout (.uak-env), none run.'
+    fi
+  fi
+  # UAK-267: a pass needs a test case that ran (or, with --affected, the task's Verify). A file ran no case when its result line
+  # says so (`NAME_RESULT PASS passed=0`: a kit test with nothing to check outside the kit's repository). Otherwise the run is
+  # UNVERIFIED (exit 2), and the line says what was left out and why. The merge gate's own "no test file affected" is its
+  # choice, said above and in its record.
+  n_zero=$(printf '%s\n' $zero_names | grep -c . || :)
+  extra=''
+  [ "$left_out" -eq 0 ] || extra="$left_out test file$([ "$left_out" -eq 1 ] || printf s) left out: they need $left_mods, which .uak/tests does not have"
+  [ "$n_zero" -eq 0 ] || extra="${extra:+$extra; }$n_zero test file$([ "$n_zero" -eq 1 ] || printf s) ran no test case ($(printf '%s\n' $zero_names | tr '\n' ' ' | sed 's/ $//'): the result line says passed=0)"
+  if [ "$((ran_files - n_zero))" -le 0 ] && [ -z "$gate_none" ]; then
+    if [ -n "$verify_ran" ]; then
+      extra="${extra:+$extra; }no test file ran a case; the task Verify passed"
+    else
+      [ -z "$not_run" ] || extra="${extra:+$extra; }not run: $(printf '%s\n' $not_run | tr '\n' ' ' | sed 's/ $//') (it needs the kit's install.sh)"
+      if [ -n "$affected" ] && [ "${n_picked:-0}" -eq 0 ] && [ "${n_all:-0}" -gt 0 ]; then
+        extra="${extra:+$extra; }the diff against $base_ref touches none of the $n_all test files that can run here and no task Verify ran: the merge gate runs the whole suite"
+      fi
+      [ "$left_out" -eq 0 ] || extra="$extra; a file left out needs the kit's suite, which runs in the kit's repository"
+      printf 'PACKAGE_UNVERIFIED: no test case ran: %s.\n' "${extra:-no test file ran}" >&2
+      exit 2
+    fi
+  fi
+  if [ -n "$extra" ]; then
+    printf 'PACKAGE_PASS: coordination verified with real Git processes and a local bare remote (%s).\n' "$extra"
+  else
+    printf '%s\n' 'PACKAGE_PASS: coordination verified with real Git processes and a local bare remote.'
+  fi
+fi
+# uak-region:begin affected-product · `smoke --affected` runs the project's product smoke as the merge gate does (UAK-449).
+# Why (autopsy, 2026-12-16): --affected ended with PRODUCT_UNVERIFIED and never ran .uak/bin/smoke-project; the gate ran
+# it on the candidate, so 8 of 9 failed CI runs and 4 gate refusals of the largest project were lint or type errors found
+# after an approval. Here: the same call the gate's smoke ends with (`smoke-init.sh gate`), once, after the affected
+# tests, with the gate's environment (lib/review-merge.sh rm_gate_env and rm_run_smoke: the checkout's or the main
+# checkout's virtualenv first on PATH, UAK_MAIN_CHECKOUT, a gate port in UAK_PORT, none of the caller's identity, and
+# the caller's own PYTHONIOENCODING and PYTHONUTF8, not the two this file exports for the kit's tests: the gate's call
+# is product mode and never exports them, so a check that printed a tick passed here and failed there), with what `uak`
+# itself exports before any of that (the C locale in LC_ALL, the Git Bash argument rule and, when stdin is no terminal, net_guard's
+# three GIT_* names: under the caller's locale a check of a sorted list passed here and was refused at the gate), without
+# what `uak` unsets (Git's GIT_DIR and the like: started by a Git alias or a pre-push hook in a linked worktree, a check
+# that ran `git ls-files` from a subfolder got no file, passed here with the stamp and was refused there), and both streams
+# in one log, as the gate keeps them (the gate shows none of it on the terminal: it keeps the log raw in a file and
+# quotes one cleaned line; a plain `smoke` prints the adapter's output as it comes, and so does this). No clock is put on it, as the gate puts none (the boot smoke has its own, smoke-init.sh boot).
+# The output is shown whole, then on a failure its first failing line, then the gate's own verdict line as the LAST line
+# of stdout; the exit status is the gate's. On a pass the tip's SHA goes to uak-out/smoke-affected in the main checkout's
+# git dir (the stamp `uak done` reads, UAK-450), only when every file was in that commit before the run and the run
+# changed no tracked file (the gate refuses a smoke that did: rm_commit_and_check). No adapter (the
+# gate looks for a file, so does this), --list, and the gate's own call (it never passes --affected): nothing here runs.
+# Out of reach, so the adapter may still see a difference: a name the caller exports that the kit's scripts also use as a
+# variable of their own (BASE, ID, CMD, ROOT, REMOTE, mode, root, tests: it arrives with the script's value, and the
+# scripts differ), and what differs only because the two commands were started differently (PWD, OLDPWD, SHLVL, the kind
+# of stdin, GIT_CONFIG_PARAMETERS and GIT_EXEC_PATH of the alias that started one of them).
+if [ -n "$affected" ] && [ -z "$list_only" ] && { [ "$mode" = package ] || [ "$mode" = light ]; } && [ -f .uak/bin/smoke-project ]; then
+  # Every name here is given its value once (the region reader counts a name given twice at the top of a file).
+  # As `pwd` writes it, not as Git does: on Git Bash Git answers C:/…, and its colon splits PATH in two (the gate's
+  # own root is a `pwd -P` too).
+  ap_top=$(git rev-parse --show-toplevel >/dev/null 2>&1 && cd "$(git rev-parse --show-toplevel)" 2>/dev/null && pwd -P || :)
+  ap_git=$([ -n "$ap_top" ] && cd "$ap_top" && cd "$(git rev-parse --git-common-dir 2>/dev/null)" 2>/dev/null && pwd -P || :)
+  ap_main=$([ -n "$ap_git" ] && cd "$ap_git/.." 2>/dev/null && pwd -P || :)
+  ap_tip=$([ -n "$ap_top" ] && git -C "$ap_top" rev-parse -q --verify 'HEAD^{commit}' 2>/dev/null || :)
+  # Read before the run: what the smoke itself leaves behind (a build's output) is not a change of the author's.
+  ap_dirty=$([ -n "$ap_top" ] && git -C "$ap_top" status --porcelain 2>/dev/null || printf unknown)
+  ap_venv=$(for v in "$ap_top/.venv" "$ap_main/.venv" "$ap_top/venv" "$ap_main/venv"; do [ -n "$ap_top" ] || break; if [ -d "$v/Scripts" ]; then printf '%s:' "$v/Scripts"; break; fi; if [ -d "$v/bin" ]; then printf '%s:' "$v/bin"; break; fi; done)
+  ap_stamp=${ap_git:+$ap_git/uak-out/smoke-affected}
+  # The gate's port, chosen as rm_gate_env chooses it: above the worktrees' range, from this process id, the next
+  # free pair (not probed on Windows, where a connect to a closed port takes ~2 s). Not the caller's UAK_PORT.
+  ap_gbase=$(case "${UAK_PORT_BASE:-}" in (''|*[!0-9]*) printf 9100;; (*) printf '%s' "$((UAK_PORT_BASE + 1000))";; esac)
+  ap_port=$(p=$(( ap_gbase + ($$ % 80) * 10 )); for t in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39 40; do
+      case "$(uname -s 2>/dev/null)" in (MINGW*|MSYS*|CYGWIN*) break;; esac
+      (exec 3<>"/dev/tcp/127.0.0.1/$p") 2>/dev/null || (exec 3<>"/dev/tcp/127.0.0.1/$((p + 1))") 2>/dev/null || break
+      p=$((p + 10)); [ "$p" -lt "$((ap_gbase + 800))" ] || p=$ap_gbase
+    done; printf '%s' "$p")
+  ap_log=$(mktemp "${TMPDIR:-/tmp}/uak-smoke-product.XXXXXX") || exit 2
+  trap "rm -f \"\$ap_log\"; ${smoke_clean:-:}" EXIT
+  printf '%s\n' 'Product smoke: bash .uak/bin/lib/smoke-init.sh gate (it runs .uak/bin/smoke-project, as the merge gate does on the candidate):'
+  # In package mode the line above that exports the two Python variables kept what the caller had ("" when it had
+  # none, "=VALUE" when it had one, empty too): the adapter gets that back. In light mode nothing was exported.
+  ap_rc=$( (unset UAK_SMOKE_TESTS UAK_SMOKE_GATE_NONE UAK_TASK UAK_SESSION UAK_AGENT UAK_AGENT_HUMAN
+    case "$mode:${smoke_py_io-}" in (package:=*) export PYTHONIOENCODING="${smoke_py_io#=}";; (package:*) unset PYTHONIOENCODING;; esac
+    case "$mode:${smoke_py_utf8-}" in (package:=*) export PYTHONUTF8="${smoke_py_utf8#=}";; (package:*) unset PYTHONUTF8;; esac
+    # What `uak` unsets: its first line of code, then its own three (the test reads both lines from bin/uak). Only here,
+    # in the adapter's subshell.
+    unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES
+    unset UAK_MERGE_ENGINE hack_cmd hack_main
+    # What `uak` exports before it does anything (bin/uak, its first lines; written again here, since that file cannot
+    # be sourced: the test's real `uak merge` is what keeps these two from drifting), then net_guard itself, from the
+    # library `uak` loads: nothing when stdin is a terminal, as in a `uak merge` typed by a person.
+    export LC_ALL=C MSYS2_ARG_CONV_EXCL="refs/;origin/;${UAK_REMOTE:-origin}/;HEAD;FETCH_HEAD;:"
+    { . .uak/bin/lib/net.sh && net_guard; } 2>/dev/null || :
+    # SHLVL is not matched: `uak merge` is a shell that starts the smoke, so the gate's adapter is deeper than this one.
+    PATH="$ap_venv$PATH" UAK_MAIN_CHECKOUT="${ap_main:-$root}" UAK_PORT="$ap_port" bash .uak/bin/lib/smoke-init.sh gate) > "$ap_log" 2>&1 && printf 0 || printf '%s' "$?")
+  # The verdict is the gate's own line; one the status contradicts or that is missing (the adapter printed the last
+  # word, the script died) is written from the status, in the gate's words.
+  ap_said=$(LC_ALL=C grep -E '^PRODUCT_(PASS|FAIL|UNVERIFIED): ' "$ap_log" | tail -n 1)
+  ap_verdict=$(case "$ap_rc:$ap_said" in
+    (0:PRODUCT_PASS:*) printf '%s' "$ap_said";;
+    (0:*) printf '%s' 'PRODUCT_PASS: current adapter exited 0.';;
+    (*:PRODUCT_FAIL:*|*:PRODUCT_UNVERIFIED:*) printf '%s' "$ap_said";;
+    (*) printf 'PRODUCT_FAIL: adapter exit=%s' "$ap_rc";;
+  esac)
+  if [ "$(tail -n 1 "$ap_log")" = "$ap_verdict" ]; then LC_ALL=C sed '$d' "$ap_log"; else cat "$ap_log"; fi
+  if [ "$ap_rc" -ne 0 ]; then
+    # The line is the project's text: it is repeated only through the kit's cleaner (no control byte reaches the
+    # terminal twice, a long line is cut and says by how much). A kit result line or the gate's verdict is not a cause.
+    ap_hit=$(LC_ALL=C grep -n -Ev '^[[:space:]]*$' "$ap_log" | LC_ALL=C grep -Ev '^[0-9]+:[[:space:]]*([A-Z][A-Z0-9_]*(_PASS|_RESULT|_SKIP)([: ]|$)|PRODUCT_(FAIL|UNVERIFIED): )' |
+      LC_ALL=C grep -Ei '^[0-9]+:.*(error|fail|not found|no module|no such file|cannot find|is not recognized)' | head -n 1)
+    ap_first=$(LC_ALL=C grep -n -Ev '^[[:space:]]*$' "$ap_log" | LC_ALL=C grep -Ev '^[0-9]+:PRODUCT_(PASS|FAIL|UNVERIFIED): ' | head -n 1)
+    ap_line=${ap_hit:-$ap_first}
+    ap_show=$( { . .uak/bin/lib/untrusted.sh && printf '%s' "${ap_line#*:}" | uak_clean 300; } 2>/dev/null || :)
+    if [ -z "$ap_line" ]; then :
+    elif [ -z "$ap_show" ]; then
+      printf "Line %s of the product smoke's output above is where to look (not repeated here: this machine could not clean it for display).\n" "${ap_line%%:*}"
+    elif [ -n "$ap_hit" ]; then
+      printf "First failing line (line %s of the product smoke's output): %s\n" "${ap_line%%:*}" "$ap_show"
+    else
+      printf "No line of the product smoke's output says error or fail; its first line: %s\n" "$ap_show"
+    fi
+    # This commit did not pass here any more: its stamp goes. Another commit's (another worktree's run) is not touched.
+    if [ -z "$ap_dirty" ] && [ -n "$ap_tip" ] && [ -f "$ap_stamp" ] && [ "$(cat "$ap_stamp" 2>/dev/null)" = "$ap_tip" ]; then rm -f "$ap_stamp"; fi
+    printf '%s\n' "$ap_verdict"
+    exit "$ap_rc"
+  fi
+  # Read again after the run: a tracked file the check changed (a formatter that fixes, a lock file) is a refusal at
+  # the gate. The entries that were not there before the run; a file that is not tracked is not one.
+  ap_now=$([ -n "$ap_top" ] && git -C "$ap_top" status --porcelain --untracked-files=no 2>/dev/null || :)
+  ap_changed=$(printf '%s\n' "$ap_now" | LC_ALL=C grep -Fvx -e "${ap_dirty:-unknown}" | LC_ALL=C grep . || :)
+  # A check that commits leaves a clean tree on another commit: the pass is of neither. Read after the run too.
+  ap_after=$([ -n "$ap_top" ] && git -C "$ap_top" rev-parse -q --verify 'HEAD^{commit}' 2>/dev/null || :)
+  if [ -n "$ap_tip" ] && [ "$ap_after" != "$ap_tip" ]; then
+    printf 'Stamp not written: the product smoke moved this checkout from commit %s to %s (a check that commits, or changes the branch), so the commit here now is not the one that was checked: make the check leave the commit as it is, then run it again.\n' \
+      "$(printf '%s' "$ap_tip" | cut -c 1-12)" "$(printf '%s' "${ap_after:-no commit}" | cut -c 1-12)"
+    if [ -f "$ap_stamp" ] && [ "$(cat "$ap_stamp" 2>/dev/null)" = "$ap_tip" ]; then rm -f "$ap_stamp"; fi
+  elif [ -n "$ap_changed" ]; then
+    ap_n=$(printf '%s\n' "$ap_changed" | grep -c . || :)
+    ap_names=$( { . .uak/bin/lib/untrusted.sh && printf '%s\n' "$ap_changed" | head -n 5 | cut -c 4- | tr '\n' ',' | sed 's/,$//;s/,/, /g' | uak_clean 400; } 2>/dev/null || :)
+    printf 'Stamp not written: the product smoke changed %s tracked file%s (%s%s); the merge gate refuses that ("Smoke/Verify modified tracked files of the candidate"): make the check leave tracked files as they are, or commit what it writes, then run it again.\n' \
+      "$ap_n" "$([ "$ap_n" -eq 1 ] || printf s)" "${ap_names:-git status --short lists them}" "$([ "$ap_n" -le 5 ] || [ -z "$ap_names" ] || printf ' and %s more' "$((ap_n - 5))")"
+    if [ -n "$ap_tip" ] && [ -f "$ap_stamp" ] && [ "$(cat "$ap_stamp" 2>/dev/null)" = "$ap_tip" ]; then rm -f "$ap_stamp"; fi
+  elif [ -z "$ap_tip" ] || [ -z "$ap_stamp" ]; then
+    printf '%s\n' 'Stamp not written: this is not a Git checkout with a commit, so the pass is of these files only.'
+  elif [ "$ap_dirty" = unknown ]; then
+    printf 'Stamp not written: git status failed here, so it is not known that the smoke ran on the files of commit %s.\n' "$(printf '%s' "$ap_tip" | cut -c 1-12)"
+  elif [ -n "$ap_dirty" ]; then
+    ap_count=$(printf '%s\n' "$ap_dirty" | grep -c . || :)
+    printf 'Stamp not written: the smoke ran on %s file%s changed or not added since commit %s (git status --short lists them); commit, then run it again for the stamp uak done reads.\n' \
+      "$ap_count" "$([ "$ap_count" -eq 1 ] || printf s)" "$(printf '%s' "$ap_tip" | cut -c 1-12)"
+  elif ! { mkdir -p "$ap_git/uak-out" && printf '%s\n' "$ap_tip" > "$ap_stamp"; } 2>/dev/null; then
+    printf 'Stamp not written: %s cannot be written.\n' "$ap_stamp"
+  fi
+  printf '%s\n' "$ap_verdict"
+  exit 0
+fi
+# uak-region:end affected-product
+if [ "$mode" = package ] || [ "$mode" = light ]; then
+  printf '%s\n' 'PRODUCT_UNVERIFIED: --package-only does not run the app nor enable product auto-merge.'
+  exit 0
+fi
+bash .uak/bin/lib/smoke-init.sh gate
