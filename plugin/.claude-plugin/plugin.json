@@ -1,0 +1,7 @@
+{
+  "name": "docfiel",
+  "version": "0.1.0",
+  "description": "Documents a repository to one standard, with an illustrated README, and checks with code what the documentation claims.",
+  "author": { "name": "DylanMCDS" },
+  "repository": "https://github.com/DylanMCDS/Docfiel"
+}
