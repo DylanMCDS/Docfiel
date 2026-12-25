@@ -1,0 +1,19 @@
+[project]
+name = "shop"
+version = "0.1.0"
+requires-python = ">=3.11"
+# Not a dependency: "flask"
+dependencies = [
+    "fastapi>=0.110",
+    "uvicorn[standard]>=0.29",
+]
+
+[project.optional-dependencies]
+pdf = ["reportlab"]
+
+[project.scripts]
+shop = "shop.cli:main"
+
+[dependency-groups]
+dev = ["pytest>=8", { include-group = "lint" }]
+lint = ["ruff"]
