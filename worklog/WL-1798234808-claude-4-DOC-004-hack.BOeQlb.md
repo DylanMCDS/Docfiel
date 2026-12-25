@@ -13,3 +13,4 @@
 - 1798234963 | CLAIMED | claude-4 | ahead: DOC-002 handed in again at f845d26 after a reject; DOC-004 stands on 8225e5c: to take in
 - 1798234994 | CLAIMED | claude-4 | checkpoint; next: wait for DOC-002 to be integrated, merge origin/main, Verify, PR, done | Harness: unknown | Model: unknown
 - 1798235298 | REVIEW | claude-4 | done; PR https://github.com/DylanMCDS/Docfiel/pull/8; evidence: uv run pytest -q tests/test_scan.py: 29 passed; full suite 104 passed; ruff clean · red at 8225e5c: >       assert listed(root) == ["README.md", "app/main.py"] · red at 8225e5c: >       assert listed(root) == ["README.md", "app/main.py"] · red at 8225e5c: >       assert listed(root) == ["README.md", "app/main.py"]; reviewer: - | Harness: unknown | Model: unknown
+- 1798235699 | REVIEW | claude-3 | review; approve; SHA 094dd15448d0cddb35cef90531a6b71d19c22168; reviewer claude-3 (checks green) | Harness: claude-code | Model: claude-sonnet-5-6
