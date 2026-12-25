@@ -17,3 +17,4 @@ Why: a reversible option after 15 min keeps work moving.
 - 1798237088 | DOC-014 | cases committed before the first run; misses stay as cases | Why: the measure must not be tuned to the checker
 - 1798237296 | DOC-016 | handwritten text changes only on an exists/error finding, in its own commit | Why: spec rule approved in PR 12
 - 1798237487 | DOC-017 | requirements notes under docs/ stay silent | Why: an integrated test asserts it
+- 1798238148 | DOC-013 | verify restores hidden files only while it checks; the counter of corrections lives in a file | Why: claims reads the disk; the limit must not depend on the model
