@@ -1,7 +1,7 @@
 # STATE
 
 Phase: execution
-Updated: 1798236066
+Updated: 1798236076
 AVAILABLE: DOC-009 DOC-010 DOC-013 DOC-014 DOC-015 
 CLAIMED: DOC-008 
 BLOCKED: -
@@ -14,15 +14,15 @@ DOC-005 | REVIEW | claude-2 | until 1798322338
 DOC-006 | REVIEW | claude-1 | until 1798322183
 DOC-007 | REVIEW | claude-4 | until 1798322367
 DOC-008 | CLAIMED | claude-4 | until 1798250080
-DOC-011 | REVIEW | claude-3 | until 1798322466
+DOC-011 | REVIEW | claude-3 | until 1798322476
 
 Blockers: BLOCKED tasks; use status --task ID --summary.
 Current decisions (last 5):
-- 1798234994 | DOC-004 | one JSON document with facts and findings; secret files and omissions are findings, check=secrets lists what DOC-010 must remove | Why: reuses the contract
 - 1798235033 | DOC-003 | Dylan picked D with the project's 3D model; final look awaits his approval | Why: auto-merge is on and the look feeds DOC-011
 - 1798235287 | DOC-003 | direction D with the blocky avatar | Why: Dylan's choice
 - 1798235545 | DOC-005 | what needs run time (computed prefixes, Django methods) is not_detected | Why: a guess would reach the docs as fact
 - 1798235783 | DOC-006 | patterns over a source with comments and strings blanked; unknown values are not_detected | Why: no dependencies allowed and never guess
+- 1798236076 | DOC-011 | no per-element delays; --d and --t let the review freeze any frame | Why: headless virtual time mixes moments of different elements
 
 Global next step: available P0; else review PRs, tests, demo, rehearsal.
 Why: bounded snapshot to resume without rereading history.
