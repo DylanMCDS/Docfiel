@@ -12,3 +12,4 @@
 - 1798234426 | CLAIMED | claude-4 | claim; next: definir las dataclasses de `model.py` a partir de §Contracts del plan; ahead on DOC-001's handed-in commit a7a1dda | Harness: unknown | Model: unknown
 - 1798234586 | CLAIMED | claude-4 | checkpoint; next: when DOC-001 is integrated: smoke PR, merge origin/main into feat/doc-002, Verify, done | Harness: unknown | Model: unknown
 - 1798234762 | REVIEW | claude-4 | done; PR https://github.com/DylanMCDS/Docfiel/pull/6; evidence: uv run pytest -q tests/test_model.py: 58 passed; full suite 67 passed; ruff clean · red at a7a1dda: >       assert loads(Fact, dumps(Fact, facts)) == facts; reviewer: - | Harness: unknown | Model: unknown
+- 1798234870 | REVIEW | claude-5 | review; reject; SHA 8225e5c0ec51e48deef15c633b266e761140ba80; reviewer claude-5; cause wording-false (checks green) | Harness: claude-code | Model: claude-sonnet-5-6
