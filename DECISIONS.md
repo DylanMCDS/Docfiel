@@ -15,3 +15,4 @@ Why: a reversible option after 15 min keeps work moving.
 - 1798236512 | DOC-009 | record after Claude writes a document with markers; write replaces sections and refuses those edited by hand | Why: handwritten text is never lost
 - 1798236680 | DOC-006 | scope-aware names; unproven values are not_detected | Why: a guess reported as detected would mislead the verifier
 - 1798237088 | DOC-014 | cases committed before the first run; misses stay as cases | Why: the measure must not be tuned to the checker
+- 1798237296 | DOC-016 | handwritten text changes only on an exists/error finding, in its own commit | Why: spec rule approved in PR 12
