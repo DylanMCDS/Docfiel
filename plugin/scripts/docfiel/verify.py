@@ -38,8 +38,9 @@ def verify(root, docs, facts):
             try:
                 findings += module.check(root, list(docs), list(facts))
             except Exception as error:
-                name = module.__name__.rpartition(".")[2]
-                raise VerifyError(f"the check {name} failed: {error!r}") from error
+                # Only the type: the message may quote the file it was reading, secrets included.
+                name, kind = module.__name__.rpartition(".")[2], type(error).__name__
+                raise VerifyError(f"the check {name} failed with {kind}") from error
     return findings
 
 

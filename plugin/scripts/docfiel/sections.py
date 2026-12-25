@@ -304,9 +304,10 @@ def _edited_by_hand(root, file, text):
 def _committed(root, file):
     """The text of a file in the last commit, or None when it is not there."""
     try:
-        return _git(root, "show", f"HEAD:./{file}", strip=False)
+        text = _git(root, "show", f"HEAD:./{file}", strip=False)
     except WorkspaceError:
         return None
+    return text.encode("utf-8", "surrogateescape").decode("utf-8", "replace")
 
 
 def set_language(root, language):
