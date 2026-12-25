@@ -73,7 +73,7 @@ These win over any template and over style.
   <!-- docfiel:end install -->
   ```
 - Keep the list of facts each section used: the manifest needs it. A sentence without a fact or a file behind it is a sentence to delete.
-- **Pending note**, only for something the reader needs and nobody can find in the repo. One line, where it is missed:
+- **Pending note**, only for something the reader needs and nobody can find in the repo, or for the missing screenshots of a project with an interface. One line, where it is missed:
   - English: `> **Pending:** the repo does not say which database version it needs.`
   - Spanish: `> **Pendiente:** el repo no indica qué versión de la base de datos necesita.`
 
@@ -107,9 +107,13 @@ The text must make sense with every image removed. Diagrams in the README are SV
 1. Read it whole and sort each statement: still valid, contradicted by the code, or impossible to check.
 2. Keep what is valid and handwritten, in its author's words, outside the markers. Do not restyle it.
 3. Do not generate a section that repeats a valid handwritten one.
-4. Leave contradicted handwritten text where it is and propose the change in the report: the original text, the correction or removal you suggest, and the fact that contradicts it. Its author decides. Generated sections never repeat the wrong statement.
-5. Keep what cannot be checked, such as a test count or a coverage figure, and list it as `unverifiable`.
-6. The existing order wins over the template's. Place each new section next to the handwritten one closest in topic.
+4. **Fix handwritten text only when the verifier proves that a command, path or variable does not exist:** a finding with level `exists` and severity `error`.
+   - Change only that command, path or variable and keep the words around it. Use the replacement that a fact supports. If none does, remove the mention, and leave a pending note if the reader needs it.
+   - Put these fixes in a commit of their own, apart from the generated sections, so they can be reverted alone.
+   - List each one in the report: file and line, the original text, the new text and the finding.
+5. Do not touch any other handwritten text, even if it looks outdated. Propose the change in the report with the original text and the fact behind it; its author decides. Generated sections never repeat a wrong statement.
+6. Keep what cannot be checked, such as a test count or a coverage figure, and list it as `unverifiable`.
+7. The existing order wins over the template's. Place each new section next to the handwritten one closest in topic.
 
 ## 6. Before handing it to the verifier
 
@@ -120,4 +124,4 @@ The text must make sense with every image removed. Diagrams in the README are SV
 - [ ] Each omitted document has its reason, and each pending note is in the report.
 - [ ] The language file's final check passes.
 
-When the verifier returns errors, fix the statement or remove it. In handwritten text, report it as in section 5. Never reword it so the check stops seeing it.
+When the verifier returns errors, fix the statement or remove it. In handwritten text, follow section 5. Never reword it so the check stops seeing it.
