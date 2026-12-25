@@ -1,0 +1,16 @@
+{
+  "name": "next-app",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build"
+  },
+  "engines": { "node": ">=20" },
+  "dependencies": {
+    "next": "16.0.0",
+    "react": "19.2.0"
+  },
+  "devDependencies": {
+    "typescript": "5.9.0"
+  }
+}
