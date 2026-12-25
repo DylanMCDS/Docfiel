@@ -131,6 +131,42 @@ def test_a_manifest_that_cannot_be_written_stops_the_write(repo):
     assert (repo / "README.md").read_bytes() == README.encode()
 
 
+def edit(root, old, new):
+    path = root / "README.md"
+    path.write_text(path.read_text(encoding="utf-8").replace(old, new), encoding="utf-8")
+
+
+def test_refuses_to_replace_a_section_edited_by_hand(repo):
+    record(repo, "README.md", {"install": [DEV], "run": []})
+    edit(repo, "Old steps.", "My own steps.")
+    before = (repo / "README.md").read_bytes()
+    with pytest.raises(SectionError, match="install.*by hand"):
+        write(repo, "README.md", {"install": "New."}, {"install": [DEV]})
+    assert (repo / "README.md").read_bytes() == before
+
+
+def test_a_section_edited_by_hand_is_not_recorded_as_generated(repo):
+    record(repo, "README.md", {"install": [DEV], "run": [URL]})
+    edit(repo, "Old command.", "My own command.")
+    write(repo, "README.md", {"install": "New."}, {"install": [DEV], "run": []})
+    run = next(section for section in manifest(repo) if section.id == "run")
+    assert run == Section("run", "README.md", content_hash("Old command.\n"), {URL.id: URL.hash})
+    assert "My own command." in (repo / "README.md").read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("item", ["1. ", "- ", "10. ", "* 1) "])
+def test_a_code_block_in_a_list_does_not_hide_the_sections(item):
+    steps = f"{item}```bash\n{' ' * len(item)}npm i\n{' ' * len(item)}```\n\n"
+    text = steps + BEGIN + END + "\n```\nmine\n```\n"
+    assert [block.id for block in parse(text)] == ["a"]
+
+
+def test_blames_the_new_text_when_it_is_the_broken_one():
+    with pytest.raises(SectionError, match="the new text") as error:
+        replace(BEGIN + "old\n" + END, {"a": "```\nopen"}, "README.md")
+    assert "by hand" not in str(error.value)
+
+
 def test_a_marker_shown_as_an_example_is_not_a_marker():
     example = f"```markdown\n{BEGIN}```\n\n    {END}\nUse `{BEGIN.strip()}` first.\n"
     assert parse(example) == []

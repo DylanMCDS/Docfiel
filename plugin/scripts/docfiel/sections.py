@@ -22,7 +22,9 @@ MANIFEST = ".docfiel/manifest.json"
 # Four spaces or more make a code block in Markdown, so those lines are only examples.
 _MARKER = re.compile(r"\ufeff? {0,3}<!-- docfiel:(begin|end) ([a-z0-9]+(?:-[a-z0-9]+)*) -->\s*")
 _ALMOST_MARKER = re.compile(r"\ufeff? {0,3}<!--\s*/?docfiel\b", re.IGNORECASE)
-_FENCE = re.compile(r" {0,3}(`{3,}|~{3,})(.*)", re.DOTALL)
+# A code block may open on the line of a list item, and then it closes with more indentation.
+_FENCE = re.compile(r" {0,3}((?:(?:[-*+]|[0-9]{1,9}[.)]) {1,4}){0,3})(`{3,}|~{3,})(.*)", re.DOTALL)
+_FENCE_END = re.compile(r"( *)(`{3,}|~{3,})\s*")
 
 
 class SectionError(ValueError):
@@ -45,19 +47,21 @@ def parse(text, name="document"):
     opened = None  # (id, line number, start of the content)
     fence = None
     fence_line = hidden = 0
+    in_list = False
     position = 0
     for number, line in enumerate(text.split("\n"), 1):
         start, position = position, position + len(line) + 1
 
-        mark = _FENCE.fullmatch(line)
         if fence:
-            if mark and mark[1].startswith(fence) and not mark[2].strip():
+            end = _FENCE_END.fullmatch(line)
+            if end and end[2].startswith(fence) and (in_list or len(end[1]) <= 3):
                 fence, hidden = None, 0
             elif _MARKER.fullmatch(line):
                 hidden += 1
             continue
-        if mark and not (mark[1][0] == "`" and "`" in mark[2]):
-            fence, fence_line = mark[1], number
+        mark = _FENCE.fullmatch(line)
+        if mark and not (mark[2][0] == "`" and "`" in mark[3]):
+            in_list, fence, fence_line = bool(mark[1]), mark[2], number
             continue
 
         marker = _MARKER.fullmatch(line)
@@ -101,9 +105,16 @@ def replace(text, contents, name="document"):
         position = block.end
         expected.append((block.id, content))
     result = "".join([*pieces, text[position:]])
-    # The new text may hold markers or leave a code block open.
-    if [(block.id, block.content) for block in parse(result, name)] != expected:
-        raise SectionError(f"{name}: the new text contains markers of sections")
+    try:
+        intact = [(block.id, block.content) for block in parse(result, name)] == expected
+    except SectionError:
+        intact = False
+    if not intact:
+        changed = ", ".join(sorted(contents))
+        raise SectionError(
+            f"{name}: the new text of {changed} has a marker or a code block that is never closed. "
+            "Nothing was written"
+        )
     return result
 
 
@@ -118,10 +129,27 @@ def record(root, file, facts):
 
 
 def write(root, file, contents, facts):
-    """Replace sections of `file` and record them. Everything is checked before writing."""
+    """Replace sections of `file` and record them. Everything is checked before writing.
+
+    A section whose text is not the recorded one was edited by hand. Replacing it is refused, and
+    while it is not replaced its old record stays, so the edit can still be noticed.
+    """
     path = _inside(root, file)
-    text = replace(_read(path), contents, file)
-    sections = _manifest(root, file, text, facts)
+    before = _read(path)
+    known = {section.id: section for section in _saved(root) if section.file == file}
+    edited = {
+        block.id
+        for block in parse(before, file)
+        if block.id in known and known[block.id].content_hash != content_hash(block.content)
+    }
+    lost = sorted(edited & set(contents))
+    if lost:
+        raise SectionError(f"{file}: section {', '.join(lost)} was edited by hand; not replaced")
+    text = replace(before, contents, file)
+    sections = [
+        known[section.id] if section.file == file and section.id in edited else section
+        for section in _manifest(root, file, text, {**dict.fromkeys(edited, ()), **facts})
+    ]
     _inside(root, MANIFEST).parent.mkdir(exist_ok=True)
     _replace_file(path, text)
     _save(root, sections)
@@ -129,8 +157,7 @@ def write(root, file, contents, facts):
 
 def _manifest(root, file, text, facts):
     """The sections of the whole manifest once those of `file` are the ones in `text`."""
-    path = _inside(root, MANIFEST)
-    saved = loads(Section, _read(path)) if path.exists() else []
+    saved = _saved(root)
     known = {section.id: section for section in saved if section.file == file}
     blocks = parse(text, file)
     _known(facts, blocks, file)
@@ -145,6 +172,11 @@ def _manifest(root, file, text, facts):
         else:
             raise SectionError(f"{file}: say which facts section '{block.id}' was written from")
     return sorted(sections, key=lambda section: section.file)  # keeps the order inside a file
+
+
+def _saved(root):
+    path = _inside(root, MANIFEST)
+    return loads(Section, _read(path)) if path.exists() else []
 
 
 def _broken(name, number, problem):
