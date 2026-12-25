@@ -9,6 +9,7 @@ Commands are only read, never run, and nothing uses the network.
 """
 
 import itertools
+import json
 import os
 import posixpath
 import re
@@ -117,6 +118,21 @@ COMPOSE_FILES = (
     "docker-compose.yaml",
     "docker-compose.yml",
 )
+COMPOSE_WITH_SERVICES = {
+    "up",
+    "build",
+    "logs",
+    "exec",
+    "run",
+    "start",
+    "stop",
+    "restart",
+    "ps",
+    "pull",
+    "rm",
+    "create",
+    "kill",
+}
 MAKEFILES = ("GNUmakefile", "makefile", "Makefile")
 PYTHON_MANIFESTS = ("pyproject.toml", "setup.py", "setup.cfg")
 
@@ -174,6 +190,11 @@ _FRAMEWORK_NAME = re.compile(
 )
 _VERSION = re.compile(r"v?\d+(?:\.(?:\d+|x))*\+?")
 _PLACEHOLDER = "\u2026"
+# Options whose value is not repeated in a message.
+_SENSITIVE = re.compile(
+    r"--?(?:[\w-]*(?:token|pass|secret|key|auth|credential|header|cookie|user)[\w-]*|H|u|p|b|e|d|data)",
+    re.IGNORECASE,
+)
 # Pages of GitHub that a relative link can reach from a file of the repository.
 _FORGE_PAGE = re.compile(
     r"(?:\.\./)+(?:issues|pulls?|releases|actions|wiki|discussions|security|projects|compare|labels)\b"
@@ -217,12 +238,16 @@ class _Repo:
         self._walk()
         self._words = None
         self._values, self._unread = {}, set()
-        self.scripts = {}
+        self.scripts, self.options, self._open_options = {}, {}, set()
         for fact in facts:
             if fact.value is None:
                 self._unread.add(fact.kind)
+                if fact.kind == "option":
+                    self._open_options.add(fact.file)
                 continue
             self._values.setdefault(fact.kind, set()).add(fact.value)
+            if fact.kind == "option":
+                self.options.setdefault(fact.file, set()).add(fact.value)
             if fact.kind == "script":
                 self.scripts.setdefault(posixpath.dirname(fact.file), set()).add(
                     fact.value
@@ -257,6 +282,54 @@ class _Repo:
 
     def could_not_read(self, kind):
         return kind in self._unread
+
+    def with_options(self, found, args, file=None):
+        """Lower the verdict `found` when the program does not have the options of `args`."""
+        args = args[: args.index("--")] if "--" in args else args
+        used = [arg.partition("=")[0] for arg in args if re.match(r"--?[A-Za-z]", arg)]
+        used = [
+            option for option in used if option not in ("-h", "--help", "--version")
+        ]
+        anywhere = set().union(*self.options.values())
+        known = anywhere if file is None else self.options.get(file, set())
+        is_open = (
+            bool(self._open_options) if file is None else file in self._open_options
+        )
+        for option in used:
+            # argparse accepts the start of a long option.
+            if option in known or (
+                option.startswith("--") and any(k.startswith(option) for k in known)
+            ):
+                continue
+            if (
+                not known
+                or is_open
+                or option in anywhere
+                or re.fullmatch(r"-\w{2,}", option)
+            ):
+                return (
+                    UNKNOWN,
+                    f"{found[1]}, but the option {option} could not be checked",
+                )
+            return ERROR, f"the option {option} does not exist"
+        return found
+
+    def package(self, name):
+        """The folder of the package of a workspace, by its name or its path, or None."""
+        path = posixpath.normpath(name)
+        if posixpath.join(path, "package.json") in self.files:
+            return path
+        manifests = [
+            full for full in self.by_name.get("package.json", ()) if full in self.files
+        ]
+        for manifest in manifests:
+            try:
+                content = json.loads(self.text(manifest))
+            except (ValueError, RecursionError):
+                continue
+            if isinstance(content, dict) and content.get("name") == name:
+                return posixpath.dirname(manifest)
+        return None
 
     def exists(self, path):
         return path in self.files or path in self.folders
@@ -372,7 +445,7 @@ class _Document:
                 yield line, *_variable(self.repo, variable[1])
             elif re.search(r"\s", code):
                 words = code.removeprefix("$ ").split()
-                if words[0] in _INLINE_COMMANDS and not _VERSION.fullmatch(words[1]):
+                if len(words) > 1 and _is_known_command(words):
                     for verdict, message in _Shell(self.repo).read(
                         code.removeprefix("$ ")
                     ):
@@ -514,18 +587,22 @@ def _blank_comment(match):
 
 def _split_blocks(text):
     """Return the text with its fenced blocks blank, and the blocks: (language, first line, lines)."""
-    prose, blocks, fence = [], [], None
+    prose, blocks, fence, quoted = [], [], None, False
     for number, line in enumerate(text.split("\n"), 1):
-        mark = re.match(r"[ \t]*(?:>[ \t]*)?(`{3,}+|~{3,}+)[ \t]*([^`]*)$", line)
+        mark = re.match(r"[ \t]*(>[ \t]*)?(`{3,}+|~{3,}+)[ \t]*([^`]*)$", line)
+        if fence and quoted and not line.lstrip().startswith(">"):
+            fence = None  # the quote ends, and the block with it
         if fence is None:
             if mark:
-                fence = mark[1]
-                words = re.split(r"[\s{,]", mark[2].strip().lower())
+                quoted, fence = bool(mark[1]), mark[2]
+                words = re.split(r"[\s{,]", mark[3].strip().lower())
                 blocks.append((words[0], number + 1, []))
-        elif mark and mark[1].startswith(fence) and not mark[2].strip():
+        elif mark and mark[2].startswith(fence) and not mark[3].strip():
             fence = None
         else:
-            blocks[-1][2].append(line)
+            blocks[-1][2].append(
+                re.sub(r"^[ \t]*>[ \t]?", "", line) if quoted else line
+            )
             mark = True
         prose.append(" " * len(line) if fence or mark else line)
     return "\n".join(prose), blocks
@@ -550,7 +627,10 @@ def _variable(repo, name):
 def _command_lines(language, start, lines):
     """Yield (line number, command), with continued lines joined and here-documents left out."""
     prompts = [line.lstrip().startswith("$ ") for line in lines]
-    only_prompts = any(prompts) or language in CONSOLES
+    only_prompts = any(prompts) or (language in CONSOLES and language != "")
+    only_known = (
+        not only_prompts and language == ""
+    )  # it may be the output of a program
     pending, first, until = "", 0, None
     for number, (line, prompt) in enumerate(zip(lines, prompts, strict=True), start):
         if until is not None:
@@ -558,6 +638,8 @@ def _command_lines(language, start, lines):
             continue
         if not pending:
             if only_prompts and not prompt:
+                continue
+            if only_known and not _is_known_command(line.split()):
                 continue
             first = number
         line = line.strip().removeprefix("$ ")
@@ -602,7 +684,7 @@ class _Shell:
         except ValueError:
             yield (
                 UNKNOWN,
-                f"Command not read, its quotes are not closed: {_shown([line])}",
+                f"Command not read, its quotes are not closed: {_shown(line.split()[:1])}",
             )
             return
         command, outer, skip = [], [], False
@@ -721,7 +803,7 @@ def _verify(repo, folder, words):
     if "/" in name:
         return repo.find(folder, name)
     if repo.has("command", name):
-        return OK, f"{name} is a command of the project"
+        return repo.with_options((OK, f"{name} is a command of the project"), args)
     return _installed(repo, [name])
 
 
@@ -772,10 +854,16 @@ def _package_manager(repo, folder, manager, args):
         if verdict != OK:
             return verdict, why
         folder = _join(folder, target)
-    anywhere = bool(_option(args, *packages))
+    named = _option(args, *packages)
     names = _positional(args, (*folders, *packages))
     if names[:1] == ["workspace"] and manager == "yarn":
-        anywhere, names = True, names[2:]
+        named, names = names[1:2], names[2:]
+    for package in named[:1]:
+        if _is_open(package) or package.startswith("!"):
+            return UNKNOWN, "it chooses the packages with a pattern"
+        folder = repo.package(package)
+        if folder is None:
+            return ERROR, f"there is no package {package}"
     action = names[0] if names else "install"
     if action in ("install", "i", "ci"):
         if len(names) > 1:
@@ -795,10 +883,7 @@ def _package_manager(repo, folder, manager, args):
         return UNKNOWN, "it is not a script of the project"
     if _is_open(script):
         return UNKNOWN, "it depends on what the reader writes"
-    if anywhere:
-        known = any(script in scripts for scripts in repo.scripts.values())
-    else:
-        known = script in repo.scripts.get(folder, ())
+    known = script in repo.scripts.get(folder, ())
     if known:
         return OK, f"the script {script} exists"
     if repo.could_not_read("script"):
@@ -807,7 +892,7 @@ def _package_manager(repo, folder, manager, args):
         if manager == "bun" and repo.find(folder, script)[0] == OK:
             return OK, f"{script} exists"
         return _installed(repo, [script])
-    where = "any package.json" if anywhere else posixpath.join(folder, "package.json")
+    where = posixpath.join(folder, "package.json")
     return ERROR, f"the script {script} does not exist in {where}"
 
 
@@ -822,7 +907,12 @@ def _python(repo, folder, args):
         return _module(repo, folder, args[1])
     if not args or args[0] == "-c" or _VERSION.fullmatch(args[0]):
         return UNKNOWN, "it runs no file"
-    return repo.find(folder, args[0])
+    found = repo.find(folder, args[0])
+    return (
+        repo.with_options(found, args[1:], _join(folder, args[0]))
+        if found[0] == OK
+        else found
+    )
 
 
 def _module(repo, folder, module):
@@ -889,7 +979,7 @@ def _runner(repo, folder, runner, args):
         if not args:
             return UNKNOWN, "it runs nothing"
         if args[0].endswith(".py"):
-            return repo.find(folder, args[0])
+            return _python(repo, folder, args)
         return _verify(repo, folder, args)
     if args[:1] in (["sync"], ["lock"], ["install"]):
         if len(_positional(args)) > 1:
@@ -954,12 +1044,54 @@ def _make(repo, folder, args):
     return OK, f"it exists in {makefile}"
 
 
+def _compose(repo, folder, args):
+    files = _option(args, "-f", "--file")
+    if files:
+        verdict, why = _worst(repo.find(folder, file) for file in files)
+    else:
+        verdict, why = repo.find_any(folder, COMPOSE_FILES, "Compose file")
+    if verdict != OK:
+        return verdict, why
+    options = "-f --file -p --project-name --profile --env-file --tail -n --scale -e --env -u --user -w -t"
+    words = _positional(args, options.split())
+    if not words or words[0] not in COMPOSE_WITH_SERVICES:
+        return verdict, why
+    services = words[1:2] if words[0] in ("exec", "run") else words[1:]
+    used = [_join(folder, file) for file in files or COMPOSE_FILES]
+    texts = [repo.text(file) for file in used if file in repo.files]
+    known = set().union(*map(_services, texts))
+    for service in services:
+        if service in known:
+            continue
+        if _is_open(service) or any(
+            re.search(r"^include:", text, re.MULTILINE) for text in texts
+        ):
+            return UNKNOWN, f"the service {service} could not be found"
+        return ERROR, f"the service {service} does not exist"
+    return OK, why
+
+
+def _services(text):
+    """The names under `services:` in a Compose file, without a YAML parser."""
+    found, indent = set(), None
+    inside = False
+    for line in text.split("\n"):
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        depth = len(line) - len(line.lstrip())
+        if depth == 0:
+            inside, indent = line.startswith("services:"), None
+        elif inside:
+            indent = depth if indent is None else indent
+            name = re.match(r"[\"']?([\w.-]+)[\"']?\s*:", line.lstrip())
+            if depth == indent and name:
+                found.add(name[1])
+    return found
+
+
 def _docker(repo, folder, name, args):
     if name == "docker-compose" or args[:1] == ["compose"]:
-        files = _option(args, "-f", "--file")
-        if files:
-            return _worst(repo.find(folder, file) for file in files)
-        return repo.find_any(folder, COMPOSE_FILES, "Compose file")
+        return _compose(repo, folder, args if name == "docker-compose" else args[1:])
     args = args[1:] if args[:1] == ["buildx"] else args
     if args[:1] == ["build"]:
         files = _option(args, "-f", "--file")
@@ -1005,15 +1137,29 @@ _INLINE_COMMANDS = (
 )
 
 
-def _shown(words):
-    """The command for a message, without the values that it assigns."""
+def _is_known_command(words):
+    words = words[1:] if words[:1] == ["$"] else words
     return (
-        "`"
-        + _short(
-            re.sub(r"(\w=)\S+", r"\1" + _PLACEHOLDER, " ".join(words)).replace("`", "'")
-        )
-        + "`"
+        len(words) > 1
+        and words[0] in _INLINE_COMMANDS
+        and not _VERSION.fullmatch(words[1])
     )
+
+
+def _shown(words):
+    """The command for a message, without the values that can be secrets."""
+    shown, hide = [], False
+    for word in words:
+        name, equals, _ = word.partition("=")
+        if hide:
+            word = _PLACEHOLDER
+        elif equals and re.fullmatch(r"[\w-]+", name):
+            word = name + "=" + _PLACEHOLDER
+        elif words[0] in ("mysql", "mysqldump", "mariadb") and re.match(r"-p.", word):
+            word = "-p" + _PLACEHOLDER
+        hide = not hide and bool(_SENSITIVE.fullmatch(word))
+        shown.append(re.sub(r"(://)[^\s/@]+@", r"\1" + _PLACEHOLDER + "@", word))
+    return "`" + _short(" ".join(shown).replace("`", "'")) + "`"
 
 
 def _short(text):

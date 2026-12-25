@@ -1,3 +1,4 @@
+import json
 import socket
 import subprocess
 import time
@@ -162,7 +163,7 @@ def test_a_folder_created_by_the_reader_is_not_an_error(root):
 def test_in_a_console_block_only_the_prompt_lines_are_commands(root):
     assert results(root, "```console\n$ npm run dev\nnpm run nope\n```\n") == ["ok"]
     assert results(root, "```\n$ npm run nope\nready\n```\n") == ["error"]
-    assert results(root, "```\nnpm run nope\n```\n") == []
+    assert results(root, "```\nnpm run nope\nready in 3 s\n```\n") == ["error"]
     assert results(root, "```js\nnpm.run('nope')\n```\n") == []
 
 
@@ -347,3 +348,114 @@ def test_code_and_comments_do_not_hide_what_follows(root, before):
     text = before.replace("FENCE", "`" * 3) + "\n[a](docs/nope.md)\n"
 
     assert results(root, text) == ["error"]
+
+
+def test_reads_a_block_inside_a_quote(root):
+    text = (
+        "> "
+        + "`" * 3
+        + "bash\n> npm run dev\n> npm run nope\n> "
+        + "`" * 3
+        + "\n\n[a](docs/nope.md)\n"
+    )
+
+    assert results(root, text) == ["ok", "error", "error"]
+
+
+@pytest.mark.parametrize("code", ["$ make", "$ ", "$  npm", "npm ", "make\t"])
+def test_a_lone_program_in_inline_code_claims_nothing(root, code):
+    assert results(root, f"Run `{code}` now\n") == []
+
+
+@pytest.mark.parametrize(
+    ("command", "expected"),
+    [
+        ("demo --json", "ok"),
+        ("demo scan --json=x --help", "ok"),
+        ("demo --nope", "error"),
+        ("uv run demo --nope", "error"),
+        ("python worker/app/main.py --json", "ok"),
+        ("python worker/app/main.py --nope", "error"),
+        ("python worker/app/__init__.py --json", "unverifiable"),
+    ],
+)
+def test_checks_the_options_of_the_programs_of_the_project(root, command, expected):
+    facts = [*FACTS, Fact("option", "--json", "worker/app/main.py", 1)]
+
+    assert results(root, shell(command), facts=facts) == [expected]
+
+
+def test_options_that_the_scan_does_not_know_are_not_correct(root):
+    partial = [
+        *FACTS,
+        Fact("option", "--json", "worker/app/main.py", 1),
+        Fact("option", None, "worker/app/main.py", 2, "not_detected"),
+    ]
+
+    assert results(root, shell("demo --nope")) == ["unverifiable"]
+    assert results(root, shell("demo --nope"), facts=partial) == ["unverifiable"]
+
+
+@pytest.mark.parametrize(
+    ("command", "expected"),
+    [
+        ("npm run dev --workspace web", "error"),
+        ("npm run storybook -w web", "ok"),
+        ("npm run storybook --workspace=@shop/web", "ok"),
+        ("pnpm --filter ./web storybook", "ok"),
+        ("pnpm --filter @shop/web dev", "error"),
+        ("yarn workspace @shop/web storybook", "ok"),
+        ("yarn workspace @shop/api storybook", "error"),
+        ("pnpm --filter 'web...' storybook", "unverifiable"),
+    ],
+)
+def test_looks_for_the_script_in_the_package_that_is_named(root, command, expected):
+    (root / "web/package.json").write_text(json.dumps({"name": "@shop/web"}))
+
+    assert results(root, shell(command)) == [expected]
+
+
+@pytest.mark.parametrize(
+    ("command", "expected"),
+    [
+        ("docker compose up -d db", "ok"),
+        ("docker compose up api nosuch", "error"),
+        ("docker compose exec db psql -U demo", "ok"),
+        ("docker compose logs --tail 100 db", "ok"),
+        ("docker compose -f docker-compose.yml run --rm nosuch sh", "error"),
+    ],
+)
+def test_checks_the_services_of_docker_compose(root, command, expected):
+    (root / "docker-compose.yml").write_text(
+        "name: shop\nservices:\n  # data\n  db:\n    image: x\n\n  api:\n    build: .\nvolumes:\n  data:\n"
+    )
+
+    assert results(root, shell(command)) == [expected]
+
+
+def test_services_included_from_another_file_are_not_an_error(root):
+    (root / "docker-compose.yml").write_text(
+        "include:\n  - x.yml\nservices:\n  db:\n    image: x\n"
+    )
+
+    assert results(root, shell("docker compose up other")) == ["unverifiable"]
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "demo --token hunter2",
+        "demo --api-key=hunter2",
+        'curl -H "Authorization: Bearer hunter2" https://example.com',
+        "curl -u admin:hunter2 https://example.com",
+        "psql postgres://admin:hunter2@db/app",
+        'docker run -e DB_PASSWORD="long hunter2" x',
+        'demo "unclosed hunter2',
+        "mysql -phunter2",
+    ],
+)
+def test_never_shows_a_value_that_can_be_a_secret(root, command):
+    found = run(root, shell(command))
+
+    assert found
+    assert all("hunter2" not in finding.message for finding in found)
