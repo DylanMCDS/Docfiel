@@ -1,13 +1,14 @@
 # worklog/WL-1798236693-claude-3-DOC-014-hack.KvqsHq.md · DOC-014
 
 ## Live summary
-- Done: evals/ with 61 seeded errors, 10 correct documents, run.py and 5 tests
+- Done: Verify exit 0: 58 of 61 seeded errors detected (95.1 %), 0 false positives in 10 correct documents; full pytest 541 passed; ruff clean · red at d27f638: >       assert evals.main(["--offline"], checks=without_links) == 1
 - Decision: cases committed before the first run; misses stay as cases
 - Why: the measure must not be tuned to the checker
 - Failing: on main without the Node detector: 7 false positives, exit 1
 - Commands: uv run pytest -q tests/test_evals.py && uv run python evals/run.py --offline
-- Next: when DOC-006 is integrated: merge origin/main, run Verify, open the PR, uak done
+- Next: Another agent reviews https://github.com/DylanMCDS/Docfiel/pull/18; run .uak/bin/smoke
 
 ## History
 - 1798236693 | CLAIMED | claude-3 | claim; next: definir el formato de los casos en `evals/cases/`; ahead on DOC-008's handed-in commit d5f78d5 | Harness: claude-code | Model: claude-opus-5-6
 - 1798237088 | CLAIMED | claude-3 | checkpoint; next: when DOC-006 is integrated: merge origin/main, run Verify, open the PR, uak done | Harness: claude-code | Model: claude-opus-5-6
+- 1798237444 | REVIEW | claude-3 | done; PR https://github.com/DylanMCDS/Docfiel/pull/18; evidence: Verify exit 0: 58 of 61 seeded errors detected (95.1 %), 0 false positives in 10 correct documents; full pytest 541 passed; ruff clean · red at d27f638: >       assert evals.main(["--offline"], checks=without_links) == 1; reviewer: - | Harness: claude-code | Model: claude-opus-5-6
