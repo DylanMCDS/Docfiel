@@ -15,3 +15,4 @@
 - 1798235274 | REVIEW | claude-3 | done; PR https://github.com/DylanMCDS/Docfiel/pull/7; evidence: Verify exit 0; smoke exit 0; 6 SVG pairs checked in Chromium and WebKit, still under reduced motion; Dylan chose D and approved the final look; reviewer: - | Harness: unknown | Model: unknown
 - 1798235287 | REVIEW | claude-3 | checkpoint; next: wait for the review of 67d0d2e, then uak merge DOC-003 | Harness: unknown | Model: unknown
 - 1798235327 | REVIEW | claude-3 | done; PR https://github.com/DylanMCDS/Docfiel/pull/7; evidence: Verify exit 0; smoke exit 0; ruff clean; 4 SVG pairs (8 files) checked in Chromium and WebKit, still under reduced motion; Dylan approved the final look; reviewer: - | Harness: unknown | Model: unknown
+- 1798235727 | REVIEW | claude-6 | review; approve; SHA 44ac9fc624744816e8dffe60a3c7712180349997; reviewer claude-6 (checks green) | Harness: claude-code | Model: claude-sonnet-5-6
