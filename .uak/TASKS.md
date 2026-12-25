@@ -207,13 +207,15 @@ Spec 001: `docs/specs/001-init/`. Las fases 3 y 4 (`batch`, PR automáticos, `up
 - **Estimate:** 6 h
 - **Rubric / Spec:** `docs/specs/001-init/spec.md`
 - **Depends on:** DOC-001, DOC-004, DOC-005, DOC-006, DOC-007, DOC-008, DOC-009, DOC-010, DOC-011, DOC-012
-- **Paths:** plugin/skills/init/, tests/test_init_flow.py
+- **Paths:** plugin/skills/init/, tests/test_init_flow.py, plugin/scripts/docfiel/verify.py, tests/test_verify.py, plugin/scripts/docfiel/sections.py, plugin/scripts/run.py
 - **Acceptance:**
   - pregunta el idioma, con inglés por defecto, y lo recuerda
   - corrige como máximo 3 veces y marca lo pendiente
   - termina en una rama local con commits y reporte, sin push
-- **Tests:** the_scripts_chain_from_scan_to_report, stops_correcting_after_three_attempts
-- **Verify:** `uv run pytest -q tests/test_init_flow.py && claude plugin validate ./plugin`
+  - `run.py verify` ejecuta todos los checks sobre los documentos y sale con 1 solo si hay errores
+  - `run.py sections` escribe las secciones y el manifiesto a partir de los hechos del escaneo
+- **Tests:** the_scripts_chain_from_scan_to_report, stops_correcting_after_three_attempts, verify_exits_1_only_with_errors, sections_are_written_with_their_facts
+- **Verify:** `uv run pytest -q tests/test_init_flow.py tests/test_verify.py && claude plugin validate ./plugin`
 - **Next step:** escribir el test que encadena los scripts sobre un repo de prueba
 
 ## DOC-014 · Errores sembrados que miden al verificador
@@ -238,7 +240,7 @@ Spec 001: `docs/specs/001-init/`. Las fases 3 y 4 (`batch`, PR automáticos, `up
 - **Priority:** P0
 - **Estimate:** 6 h
 - **Rubric / Spec:** `docs/specs/001-init/spec.md`
-- **Depends on:** DOC-013, DOC-014
+- **Depends on:** DOC-013, DOC-014, DOC-018
 - **Paths:** docs/pilot/RESULTS.md, docs/pilot/trap-repo.md
 - **Acceptance:**
   - los 3 README pasan el verificador y Dylan los publicaría sin retocar el diseño
@@ -282,3 +284,22 @@ Spec 001: `docs/specs/001-init/`. Las fases 3 y 4 (`batch`, PR automáticos, `up
 - **Tests:** a_star_import_makes_constants_unknown, a_long_version_does_not_hang_the_scan, an_unknown_requirements_file_is_not_detected
 - **Verify:** `uv run pytest -q tests/test_detect_python.py`
 - **Next step:** escribir los tres tests
+
+## DOC-018 · El verificador atiende las notas de sus revisiones
+
+- **Type:** bug
+- **Priority:** P0
+- **Estimate:** 2 h
+- **Rubric / Spec:** `docs/specs/001-init/spec.md`
+- **Depends on:** DOC-007, DOC-008, DOC-010
+- **Paths:** plugin/scripts/docfiel/checks/claims.py, plugin/scripts/docfiel/checks/visuals.py, plugin/scripts/docfiel/workspace.py, tests/test_check_claims.py, tests/test_check_visuals.py, tests/test_workspace.py
+- **Acceptance:**
+  - un archivo de pytest o una opción de `python -m` que no existen son un error
+  - `<<<`, un comentario con `<<`, un BOM inicial y un bloque sin cerrar en una lista no ocultan ni inventan comandos
+  - el valor de una opción de docker compose, node o python no se toma por un servicio o un archivo, y `cd -` no es un error
+  - ningún mensaje repite la contraseña ni el token de una URL
+  - un bloque sin cerrar con sangría de lista no oculta las imágenes que siguen
+  - `workspace commit` se niega si el worktree ya no está en la rama que creó
+- **Tests:** a_test_file_that_does_not_exist_is_an_error, an_unknown_option_of_a_module_is_an_error, nothing_hides_the_commands_that_follow, the_value_of_an_option_is_not_a_file_or_a_service, never_shows_the_credentials_of_a_link, an_indented_open_fence_does_not_hide_images, does_not_commit_in_another_branch
+- **Verify:** `uv run pytest -q tests/test_check_claims.py tests/test_check_visuals.py tests/test_workspace.py`
+- **Next step:** escribir los tests con los casos de las revisiones

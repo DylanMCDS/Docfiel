@@ -7,7 +7,7 @@ plugin/.claude-plugin/plugin.json
 plugin/skills/init/SKILL.md          dirige el flujo: /docfiel:init
 plugin/skills/writing/               criterio de redacción y plantillas por tipo de proyecto
 plugin/skills/visuals/               sistema visual: direcciones, composición y movimiento
-plugin/scripts/run.py                entrada única: scan, verify, workspace, report
+plugin/scripts/run.py                entrada única: scan, verify, sections, workspace, report
 plugin/scripts/docfiel/              detectors/ y checks/ se descubren solos, un archivo por tarea
 tests/ · evals/                      pruebas y errores sembrados; no se distribuyen
 ```

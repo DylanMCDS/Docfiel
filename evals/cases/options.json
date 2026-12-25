@@ -1,0 +1,6 @@
+[
+  {"repo": "notes-cli", "file": "README.md", "find": "--json --limit 5", "put": "--json --max 5", "why": "option that does not exist"},
+  {"repo": "notes-cli", "file": "README.md", "find": "--tag home", "put": "--label home", "why": "option with another name"},
+  {"repo": "notes-cli", "file": "docs/usage.md", "find": "uv run notes --tag work", "put": "uv run notes --search work", "why": "option that does not exist"},
+  {"repo": "notes-cli", "file": "docs/usage.md", "find": "python -m notes --limit 3", "put": "python -m notes --verbose", "why": "option that most tools have, but not this one"}
+]

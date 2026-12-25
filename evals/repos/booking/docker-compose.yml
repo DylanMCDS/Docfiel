@@ -1,0 +1,9 @@
+services:
+  api:
+    build: ./api
+    ports:
+      - "8000:8000"
+  web:
+    build: ./web
+  db:
+    image: postgres:16
