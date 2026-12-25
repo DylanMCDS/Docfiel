@@ -5,9 +5,8 @@ An owner is not a prerequisite for everyone: consumers work on published contrac
 
 | Pattern | Owner task |
 |---|---|
-| pyproject.toml | HACK-001 |
-| uv.lock | HACK-001 |
-| .github/workflows/ | HACK-001 |
-| .uak/PROJECT.md | HACK-001 |
-
-Delete rows for technologies you don't use. `/uak-plan` creates HACK-001 (setup) and HACK-002 (contract).
+| pyproject.toml | DOC-001 |
+| uv.lock | DOC-001 |
+| .github/workflows/ | DOC-001 |
+| plugin/scripts/docfiel/model.py | DOC-002 |
+| docs/contracts/ | DOC-002 |
