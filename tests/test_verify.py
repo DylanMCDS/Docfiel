@@ -1,6 +1,7 @@
 import json
 import signal
 import subprocess
+import sys
 from pathlib import Path
 
 import docfiel.checks
@@ -392,3 +393,43 @@ def test_reads_nothing_through_a_link_that_leaves_the_repository(committed, caps
     code, result, _ = run(capsys, sections, "status", "--root", committed)
 
     assert (code, result) == (2, None)
+
+
+@pytest.mark.parametrize("name", ["SIGKILL", "SIGHUP", "SIGTERM"])
+def test_the_next_check_hides_what_a_killed_one_left(committed, capsys, tmp_path, name):
+    (committed / "settings.py").write_text(f'TOKEN = "{FAKE_TOKEN}"\n')
+    save(committed)
+    space = Path(run(capsys, workspace, "create", "--root", committed)[1]["path"])
+    found = [Finding("secrets", "warning", "settings.py", 1, "x", "exists")]
+    (tmp_path / "secrets.json").write_text(dumps(Finding, found))
+    run(capsys, workspace, "hide", "--root", space, "--scan", tmp_path / "secrets.json")
+    extra = tmp_path / "extra"
+    extra.mkdir()
+    (extra / "zz_killed.py").write_text(
+        "import os, signal\n"
+        "def check(root, docs, facts):\n"
+        "    assert (root / 'settings.py').exists()\n"
+        f"    os.kill(os.getpid(), signal.{name})\n"
+    )
+    program = (
+        "import sys; sys.path.insert(0, sys.argv[1])\n"
+        "import docfiel.checks; from docfiel import verify\n"
+        "docfiel.checks.__path__ = [sys.argv[2]]\n"
+        "sys.exit(verify.main(sys.argv[3:]))\n"
+    )
+    scripts = Path(verify.__file__).parent.parent
+    scan, out = committed.parent / "scan.json", committed.parent / "findings.json"
+    arguments = ["--root", space, "--scan", scan, "--out", out, "README.md"]
+    killed = subprocess.run(
+        [sys.executable, "-c", program, scripts, extra, *arguments],
+        check=False,
+        capture_output=True,
+    )
+    assert killed.returncode != 0
+
+    # Even when the next check cannot be done.
+    assert check(capsys, space, docs=["missing.md"])[0] == 2
+    assert not (space / "settings.py").exists()
+    assert check(capsys, space)[0] == 0
+    assert not (space / "settings.py").exists()
+    assert run(capsys, workspace, "restore", "--root", space)[1] == {"restored": ["settings.py"]}

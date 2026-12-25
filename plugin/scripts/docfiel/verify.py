@@ -73,20 +73,46 @@ def _section_findings(root, docs):
 
 @contextmanager
 def _hidden_files_present(root):
-    """Put back the files hidden because of their secrets: a document may name them."""
+    """Put back the files hidden because of their secrets: a document may name them.
+
+    Their list stays on disk until they are hidden again, because a killed process runs nothing
+    else. `_hide_again` is the first thing that the next check does.
+    """
+    if not _is_workspace(root):
+        yield
+        return
+    hidden = json.loads(workspace._state_file(root).read_text(encoding="utf-8"))["hidden"]
+    # By default these signals end Python without running the "finally".
+    names = [name for name in ("SIGTERM", "SIGHUP") if hasattr(signal, name)]
+    previous = {getattr(signal, name): signal.getsignal(getattr(signal, name)) for name in names}
     try:
-        hidden = workspace.restore(root)["restored"] if _is_workspace(root) else []
-    except workspace.WorkspaceError as error:
-        raise VerifyError(str(error)) from error
-    # By default this signal ends Python without running the "finally".
-    previous = signal.signal(signal.SIGTERM, lambda *_: sys.exit(2))
-    try:
+        for number in previous:
+            signal.signal(number, lambda *_: sys.exit(2))
+        if hidden:
+            _pending_file(root).write_text(json.dumps(hidden), encoding="utf-8")
+            workspace.restore(root)
         yield
     finally:
-        signal.signal(signal.SIGTERM, previous)
-        if hidden:
-            again = [Finding("secrets", "warning", f, 1, "Hidden.", "exists") for f in hidden]
-            workspace.hide(root, again)
+        for number in previous:
+            signal.signal(number, signal.SIG_IGN)
+        try:
+            _hide_again(root)
+        finally:
+            for number, handler in previous.items():
+                signal.signal(number, handler)
+
+
+def _pending_file(root):
+    """The files that a check has put back, in the Git folder of the worktree."""
+    return workspace._state_file(root).with_name("docfiel-verify.json")
+
+
+def _hide_again(root):
+    if not _is_workspace(root) or not _pending_file(root).exists():
+        return
+    files = json.loads(_pending_file(root).read_text(encoding="utf-8"))
+    workspace.hide(root, [Finding("secrets", "warning", f, 1, "Hidden.", "exists") for f in files])
+    _pending_file(root).unlink()
 
 
 def _is_workspace(root):
@@ -134,6 +160,7 @@ def main(argv):
     parser.add_argument("docs", nargs="+", help="documents, relative to the root")
     options = parser.parse_args(argv)
     try:
+        _hide_again(options.root)
         corrections = _checks_done(options.attempts) if options.attempts else None
         if corrections is not None and corrections > MAX_ATTEMPTS:
             raise VerifyError(
@@ -152,7 +179,7 @@ def main(argv):
         workspace.WorkspaceError,
         ContractError,
         OSError,
-        UnicodeDecodeError,
+        ValueError,  # damaged state
     ) as error:
         print(f"docfiel: {error}", file=sys.stderr)
         return 2

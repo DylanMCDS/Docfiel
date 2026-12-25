@@ -88,6 +88,7 @@ Read the [visuals skill](${CLAUDE_PLUGIN_ROOT}/skills/visuals/SKILL.md) and foll
    ```bash
    python3 "${CLAUDE_PLUGIN_ROOT}/scripts/run.py" verify --root "WORK" --scan "TEMP/scan.json" --out "TEMP/findings.json" --attempts "TEMP/attempts.json" README.md docs/architecture.md
    ```
+   If a check is interrupted, run it again before you open any file: it puts back the files with secrets for a moment, and the next run hides them.
 3. Do what `next` says:
    - `correct`: read the errors in `TEMP/findings.json`, fix the cause of **all** of them and go back to 1. Correct the statement or remove it; never reword it so that the check stops seeing it. Review the warnings too: they do not block, but they may be your mistake.
    - `report`: there are no errors. Go to step 6.
