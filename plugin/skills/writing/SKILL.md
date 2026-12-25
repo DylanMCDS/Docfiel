@@ -19,15 +19,16 @@ Decide by what a person does with the repo, using facts and files you have read.
 
 | Evidence | Template |
 |---|---|
-| Two or more parts that are run or deployed separately (for example a site and a worker) | [multi-component](templates/multi-component.md) |
+| Two or more parts with their own code and dependencies, run or deployed separately (for example a site and a worker) | [multi-component](templates/multi-component.md) |
 | People open it in a browser | [web-app](templates/web-app.md) |
 | Other programs call it over the network and it has no interface of its own | [api](templates/api.md) |
-| People run it by typing a command that takes arguments | [cli](templates/cli.md) |
+| People use it in a terminal: a command with arguments, or an interactive menu | [cli](templates/cli.md) |
 | Other code imports it | [library](templates/library.md) |
 
 - A framework that serves pages and its own endpoints is one web app, not two components.
+- **One codebase with several ways in** (a window, a terminal menu and an API over the same core) is one project, not several components. Use the template of the interface meant for its main user: the one the repo packages for distribution or presents first. Then add an `interfaces` section (Ways to use it / Formas de usarlo) after `install`, with one row per way in: who it is for and its real command.
 - A library that also installs a command uses the template of its main use; add the other one's `usage` section.
-- **None fits** (scripts, notebooks, a desktop or mobile app, infrastructure, a dataset): use `cli` if the way in is a command, otherwise `web-app`, and drop every row whose facts are missing. Say in the report that no template matched exactly.
+- **None fits** (a desktop or mobile app, scripts, notebooks, infrastructure, a dataset): use `web-app` if it has a graphical interface, otherwise `cli`, and drop every row whose facts are missing. For an app that is packaged, use `deployment` for how to build the executable and on which systems. Say in the report that no template matched exactly.
 - Record the type and the evidence, with file and line, for the report.
 
 ## 2. Choose the documents
@@ -53,7 +54,7 @@ These win over any template and over style.
 2. **`not_detected` means unknown.** Omit an optional statement. If the reader cannot continue without it, leave a visible pending note (section 4). Never fill the gap with the framework's default.
 3. **A command that exists is not a command that works.** Docfiel does not run repo commands in this version, so never write "tested", "works on" or an expected output you inferred.
 4. **Terminal output appears only if it came from a real run.** Output already in the repo's documentation counts only while the code still supports it. Otherwise describe what happens in words, or omit it.
-5. **Environment variables: names and purpose only, never values,** not even ones that look like examples. State a default only when the code declares it and it is not a secret.
+5. **Secrets and environment variables: names and purpose only, never values,** not even ones that look like examples. The same goes for a password or key written in the code: report its file and line, never its text. State a default only when the code declares it and it is not a secret.
 6. **No invented evidence:** no metrics, users, clients, testimonials, roadmap, comparisons or performance claims that the repo does not support.
 7. **Badges need a source in the repo:** a CI badge needs its workflow, a license badge its license file, a version badge a published package. Three at most, and none that only decorate.
 8. **No license file means no license statement.** Report it: people cannot tell what they may do with the code.
@@ -80,7 +81,7 @@ Write it for someone with a clean machine, in this order, dropping the steps tha
 1. What must be installed first, with the version the repo declares.
 2. How to get the code or the package.
 3. How to install dependencies.
-4. Which variables to set, and where. Point to the example file if there is one.
+4. Which outside accounts or services it needs, and which variables to set and where. Separate required from optional, and point to the example file if there is one. If the repo has a sample mode that avoids accounts, offer it first.
 5. How to prepare data: migrations, seeds, external services.
 6. How to start it.
 7. How to know it worked: the address, screen or file that appears, only if code or configuration states it.
@@ -105,8 +106,9 @@ The text must make sense with every image removed. Diagrams in the README are SV
 1. Read it whole and sort each statement: still valid, contradicted by the code, or impossible to check.
 2. Keep what is valid and handwritten, in its author's words, outside the markers. Do not restyle it.
 3. Do not generate a section that repeats a valid handwritten one.
-4. Do not delete contradicted text silently: list it in the report with the fact that contradicts it.
-5. Keep what cannot be checked, and list it as `unverifiable`.
+4. Correct or remove contradicted text on the documentation branch, changing only the wrong part. List each case in the report: the original text, the proposal and the fact that contradicts it.
+5. Keep what cannot be checked, such as a test count or a coverage figure, and list it as `unverifiable`.
+6. The existing order wins over the template's. Place each new section next to the handwritten one closest in topic.
 
 ## 6. Before handing it to the verifier
 

@@ -10,7 +10,8 @@ The reader needs the whole picture before any part. The root README explains how
 | `intro` | none | what the whole achieves, audience, up to 3 badges | Always: one sentence about the product, not its parts | Omit the audience if the repo does not show it |
 | `screenshots` | Screenshots / Capturas | image files of the interface | Some component has an interface and there are current images | No component has an interface. If one does and there are no images, leave a pending note |
 | `architecture` | How it fits together / Cómo encaja todo | components and the connections found in code or configuration | Always, with one sentence per connection: who calls whom and what for | Never the section; omit any connection you cannot trace |
-| `components` | Components / Componentes | folder, role, language, link to its README | Always, as a table with one row per component | Omit rows for shared settings or tooling folders |
+| `flow` | How it works / Cómo funciona | the path of the user or the data through the components | One clear path of 3 or more steps | The connections in `architecture` already tell it |
+| `components` | Components / Componentes | folder, role, language, link to its README | Always, as a table with one row per component | Omit rows for folders that nobody runs. Shared schemas, contracts or migrations get a sentence in `architecture`; tooling gets nothing |
 | `install` | Installation / Instalación | runtimes and versions of every component, package managers, shared services | Always, in the order in which they must be prepared | Never; what is unknown gets a pending note |
 | `run` | Run everything / Ejecutar todo | a joint command, or one per component; declared ports | Always; say how many terminals it needs if there is no joint command | Never; if a component's command is unknown, a pending note |
 | `run-one` | Work on one part / Trabajar en una parte | which components start without the rest | At least one can run alone | They all need each other |
@@ -22,6 +23,7 @@ The reader needs the whole picture before any part. The root README explains how
 ## README of each component
 Classify each component as if it were a repo and use its template (`web-app`, `api`, `cli` or `library`), with these changes:
 - No cover, badges or license, unless it is published on its own.
+- A background worker or scheduled job uses `cli`: replace `usage` with what triggers it, what it reads and what it leaves behind. If it is started by requests from another component, use `api`.
 - Its intro says what role it has in the whole and links to the root README.
 - Do not repeat shared installation: link to it.
 - Omit the component README entirely if its row in the table and the root installation already say everything. Report it.
