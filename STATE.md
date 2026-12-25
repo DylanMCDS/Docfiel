@@ -1,0 +1,18 @@
+# STATE
+
+Phase: execution
+Updated: 1798233671
+AVAILABLE: DOC-001 DOC-002 DOC-003 DOC-004 DOC-005 DOC-006 DOC-007 DOC-008 DOC-009 DOC-010 DOC-011 DOC-012 DOC-013 DOC-014 DOC-015 
+CLAIMED: -
+BLOCKED: -
+REVIEW: -
+INTEGRATED: -
+CANCELLED: -
+
+Claims (first 24; status --task ID shows detail):
+
+Blockers: BLOCKED tasks; use status --task ID --summary.
+Current decisions (last 5):
+
+Global next step: available P0; else review PRs, tests, demo, rehearsal.
+Why: bounded snapshot to resume without rereading history.
