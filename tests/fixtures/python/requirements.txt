@@ -1,0 +1,5 @@
+# Installed by the server
+-r base.txt
+fastapi==0.110  # pinned
+httpx[http2]>=0.27 ; python_version > "3.10"
+git+https://user:hunter2@example.com/private.git
