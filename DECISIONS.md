@@ -19,3 +19,4 @@ Why: a reversible option after 15 min keeps work moving.
 - 1798237487 | DOC-017 | requirements notes under docs/ stay silent | Why: an integrated test asserts it
 - 1798238148 | DOC-013 | verify restores hidden files only while it checks; the counter of corrections lives in a file | Why: claims reads the disk; the limit must not depend on the model
 - 1798239188 | DOC-015 | Run on clones with claude -p and --plugin-dir, stream-json for audit | Why: The person's repositories stay untouched and usage is measured
+- 1798239199 | DOC-015 | Run on clones with claude -p and --plugin-dir, stream-json for audit | Why: The person's repositories stay untouched and usage is measured
