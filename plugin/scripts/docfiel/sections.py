@@ -9,15 +9,30 @@ Only that text is ever replaced. If any marker is broken, nothing is written: wh
 the person could not be told apart.
 """
 
+import argparse
+import json
 import os
 import re
+import sys
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
-from docfiel.model import Section, content_hash, dumps, loads
+from docfiel.model import (
+    SCHEMA_VERSION,
+    ContractError,
+    Fact,
+    Section,
+    check_schema_version,
+    content_hash,
+    dumps,
+    loads,
+)
+from docfiel.workspace import WorkspaceError, _git
 
 MANIFEST = ".docfiel/manifest.json"
+CONFIG = ".docfiel/config.json"
+LANGUAGES = ("en", "es")
 
 # Four spaces or more make a code block in Markdown, so those lines are only examples.
 _MARKER = re.compile(r"\ufeff? {0,3}<!-- docfiel:(begin|end) ([a-z0-9]+(?:-[a-z0-9]+)*) -->\s*")
@@ -224,3 +239,144 @@ def _replace_file(path, text):
     except BaseException:
         os.unlink(temporary)
         raise
+
+
+# The command
+
+
+def status(root):
+    """The language chosen for the repository, and which sections a person has edited."""
+    found = {}
+    for section in _saved(root):
+        path = _inside(root, section.file)
+        blocks = parse(_read(path), section.file) if path.exists() else []
+        current = {block.id: content_hash(block.content) for block in blocks}
+        state = "intact" if current.get(section.id) == section.content_hash else "edited"
+        state = state if section.id in current else "removed"
+        found.setdefault(section.file, {})[section.id] = state
+    return {"language": _config(root).get("language"), "sections": found}
+
+
+def record_all(root, uses, facts):
+    """Record the sections of several documents. `uses` is {file: {section id: [fact id]}}.
+
+    Refuses to record over a section that a person had edited in the last commit.
+    """
+    known = {fact.id: fact for fact in facts}
+    chosen = {}
+    for file, by_section in uses.items():
+        unknown = sorted({fact for ids in by_section.values() for fact in ids} - known.keys())
+        if unknown:
+            raise SectionError(f"{file}: the scan has no fact {', '.join(unknown)}")
+        chosen[file] = {name: [known[i] for i in ids] for name, ids in by_section.items()}
+    # Every document is checked before the manifest changes.
+    edited = {}
+    for file, by_section in chosen.items():
+        text = _read(_inside(root, file))
+        edited[file] = _edited_by_hand(root, file, text)
+        _manifest(root, file, text, {**dict.fromkeys(edited[file], ()), **by_section})
+    for file, by_section in chosen.items():
+        text = _read(_inside(root, file))
+        entries = _manifest(root, file, text, {**dict.fromkeys(edited[file], ()), **by_section})
+        # While nobody replaces it, the old record stays, so the edit can still be noticed.
+        entries = [edited[file].get(s.id, s) if s.file == file else s for s in entries]
+        _save(root, entries)
+    return {"recorded": {file: list(by_section) for file, by_section in uses.items()}}
+
+
+def _edited_by_hand(root, file, text):
+    """The sections that differ from their record in the last commit, as {id: record}."""
+    manifest, before = _committed(root, MANIFEST), _committed(root, file)
+    if manifest is None or before is None:
+        return {}
+    saved = {s.id: s for s in loads(Section, manifest) if s.file == file}
+    hashes = {block.id: content_hash(block.content) for block in parse(before, file)}
+    now = {block.id: content_hash(block.content) for block in parse(text, file)}
+    edited = {i: s for i, s in saved.items() if hashes.get(i, s.content_hash) != s.content_hash}
+    lost = sorted(i for i in edited if now.get(i) != hashes[i])
+    if lost:
+        raise SectionError(
+            f"{file}: section {', '.join(lost)} was edited by hand; put back the text of the last commit"
+        )
+    return edited
+
+
+def _committed(root, file):
+    """The text of a file in the last commit, or None when it is not there."""
+    try:
+        text = _git(root, "show", f"HEAD:./{file}", strip=False)
+    except WorkspaceError:
+        return None
+    return text.encode("utf-8", "surrogateescape").decode("utf-8", "replace")
+
+
+def set_language(root, language):
+    config = {**_config(root), "language": language}
+    path = _inside(root, CONFIG)
+    path.parent.mkdir(exist_ok=True)
+    _replace_file(path, json.dumps(config, ensure_ascii=False, indent=2) + "\n")
+    return {"language": language}
+
+
+def _config(root):
+    path = _inside(root, CONFIG)
+    if not path.exists():
+        return {"schema_version": SCHEMA_VERSION}
+    try:
+        config = json.loads(_read(path))
+    except (ValueError, RecursionError) as error:
+        raise SectionError(f"{CONFIG} is not valid JSON") from error
+    check_schema_version(config)
+    return config
+
+
+def _uses(path):
+    """Read {file: {section id: [fact id]}}."""
+    try:
+        uses = json.loads(path.read_text(encoding="utf-8"))
+    except (ValueError, RecursionError) as error:
+        raise SectionError(f"{path} is not valid JSON") from error
+    valid = isinstance(uses, dict) and all(
+        isinstance(by_section, dict)
+        and all(isinstance(i, list) and all(isinstance(f, str) for f in i) for i in by_section.values())
+        for by_section in uses.values()
+    )
+    if not valid:
+        raise SectionError(f'{path} must be {{"README.md": {{"section": ["fact id"]}}}}')
+    return uses
+
+
+def main(argv):
+    parser = argparse.ArgumentParser(
+        prog="run.py sections", description="Record the generated sections and the language."
+    )
+    actions = parser.add_subparsers(dest="action", required=True)
+    helps = {
+        "status": "language of the repository, and sections edited by hand",
+        "language": "remember the language of the documents",
+        "record": "save in the manifest the facts of each section",
+    }
+    for name, text in helps.items():
+        action = actions.add_parser(name, help=text)
+        action.add_argument("--root", type=Path, default=Path("."), help="worktree")
+        if name == "language":
+            action.add_argument("language", choices=LANGUAGES)
+        if name == "record":
+            action.add_argument("--scan", type=Path, required=True, help="JSON of the scan")
+            action.add_argument(
+                "--uses", type=Path, required=True, help="JSON {file: {section: [fact id]}}"
+            )
+    options = parser.parse_args(argv)
+    try:
+        if options.action == "status":
+            result = status(options.root)
+        elif options.action == "language":
+            result = set_language(options.root, options.language)
+        else:
+            facts = loads(Fact, options.scan.read_text(encoding="utf-8"))
+            result = record_all(options.root, _uses(options.uses), facts)
+    except (SectionError, ContractError, OSError, UnicodeDecodeError) as error:
+        print(f"docfiel: {error}", file=sys.stderr)
+        return 2
+    print(json.dumps(result, ensure_ascii=False, indent=2))
+    return 0
