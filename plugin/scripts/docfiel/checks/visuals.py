@@ -11,6 +11,7 @@ from html.parser import HTMLParser
 from pathlib import PurePosixPath
 from urllib.parse import unquote
 
+from docfiel.checks.claims import read_markdown, without_code, without_credentials
 from docfiel.model import Finding
 
 MAX_BYTES = 200_000
@@ -52,21 +53,14 @@ _CSS_OPAQUE = re.compile(
 )
 
 # Code and comments: whichever opens first hides what is inside of it.
-_HIDDEN = re.compile(
-    r"^[ \t]*(?:>[ \t]*)?(`{3,}+|~{3,}+)[^`\n]*$.*?(?:^[ \t>]*\1[`~]*[ \t]*$|\Z)"
-    r"|<!--.*?(?:-->|\Z)"
-    r"|(?<!`)(`{1,3})(?!`)[^`\n]++\2(?!`)",
-    re.MULTILINE | re.DOTALL,
-)
 
 
 def check(root, docs, facts):
     """Yield one finding per problem, and one "ok" per SVG without errors."""
     themes = {}
     for doc in docs:
-        text = _without_examples(
-            (root / doc).read_text(encoding="utf-8", errors="replace")
-        )
+        text = (root / doc).read_text(encoding="utf-8-sig", errors="replace")
+        text = without_code(read_markdown(text)[0])
         for image in _images(text):
             yield from _check_use(root, doc, image, themes)
     for file in sorted(themes):
@@ -158,15 +152,6 @@ def _is_file(path):
         return path.is_file()
     except OSError:  # for example, a name that is too long
         return False
-
-
-def _without_examples(text):
-    """Blank the comments and the code of a Markdown text, keeping every line in its place."""
-
-    def blank(match):
-        return re.sub(r"[^\n]", " ", match[0])
-
-    return _HIDDEN.sub(blank, text)
 
 
 def _images(text):
@@ -595,5 +580,5 @@ def _number(value):
 
 
 def _short(text):
-    text = " ".join(text.split())
+    text = without_credentials(" ".join(text.split()))
     return repr(text if len(text) <= 60 else text[:57] + "...")

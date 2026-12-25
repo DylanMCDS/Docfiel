@@ -120,6 +120,10 @@ def restore(root):
 
 def commit(root, message, files):
     state = _load(root)
+    if _git(root, "branch", "--show-current") != state["branch"]:
+        raise WorkspaceError(
+            f"the worktree is no longer in the branch {state['branch']}"
+        )
     for name in files:
         path = inside(root, name)
         clean = PurePosixPath(name).as_posix()
