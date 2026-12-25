@@ -49,7 +49,15 @@ for lab, m in zip(labs, masks):
     lbl = np.full(m.shape, 255, np.uint8)
     lbl[m] = ((lab[m][:, None].astype(np.float32) - cent[None]) ** 2).sum(-1).argmin(1)
     lbl = cv2.medianBlur(lbl, 5)
-    lbl[~m] = 255
+    # Las zonas minúsculas pasan a la vecina más cercana, para que no asome el color base.
+    for i in range(COLORS):
+        _, cc, st, _ = cv2.connectedComponentsWithStats((lbl == i).astype(np.uint8))
+        lbl[(st[:, cv2.CC_STAT_AREA] < 40)[cc] & (cc > 0)] = 255
+    hole = (lbl == 255) | ~m
+    _, near = cv2.distanceTransformWithLabels(hole.astype(np.uint8), cv2.DIST_L2, 5, labelType=cv2.DIST_LABEL_PIXEL)
+    lut = np.zeros(near.max() + 1, np.uint8)
+    lut[near[~hole]] = lbl[~hole]
+    lbl = np.where(m, lut[near], 255).astype(np.uint8)
     ids = sorted((i for i in range(COLORS) if (lbl == i).any()), key=lambda i: -(lbl == i).sum())
     # Base con el color mayor: ninguna rendija deja ver el fondo.
     layers = [[hexes[ids[0]], outline(m, 1.4, 60)]] + [[hexes[i], outline(lbl == i, 1.4, 22)] for i in ids[1:]]

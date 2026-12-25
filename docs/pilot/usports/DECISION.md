@@ -31,7 +31,7 @@ El QR de la cancha aparece bajo el foco, sus módulos forman la silueta de quien
 - La emulación de Playwright no llega a un SVG dentro de `<img>`: abrir el SVG directamente o usar `--force-prefers-reduced-motion` en Chromium.
 
 ## Límites
-- Peso: 165 KB por tema, bajo el máximo de 200 KB; casi todo son los 6 fotogramas del avatar.
+- Peso: 161 KB por tema, bajo el máximo de 200 KB; casi todo son los 6 fotogramas del avatar.
 - Probado en Chromium y WebKit. Falta probarlo en Firefox y dentro de GitHub.
 - El QR es un dibujo: no se puede escanear.
 
