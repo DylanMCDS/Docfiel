@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 from docfiel import scan, workspace
-from docfiel.model import Finding, dumps
+from docfiel.model import Fact, Finding, Section, content_hash, dumps
 
 # Built in pieces so that no secret scanner takes it for a real one.
 FAKE_TOKEN = "ghp_" + "a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8"
@@ -429,3 +429,60 @@ def test_does_not_commit_in_another_branch(space, capsys, checkout):
     assert code == 2
     assert "docfiel-docs" in error
     assert git(space, "rev-parse", "HEAD") == head
+
+
+SECRET_NAMES = [
+    Fact("env_var", "WORKER_TOKEN", ".env.example", 1),
+    Fact("env_var", "ANTHROPIC_API_KEY", "worker/config.py", 7),
+    Fact("env_var", None, "app.py", 1, "not_detected"),
+]
+
+
+def commit_manifest(capsys, space, facts):
+    """Commit a manifest with one section that was written from `facts`, a map of ids to hashes."""
+    manifest = space / ".docfiel" / "manifest.json"
+    manifest.parent.mkdir()
+    section = Section("setup", "README.md", content_hash("text"), facts)
+    manifest.write_text(dumps(Section, [section]))
+    return run(
+        capsys,
+        "commit",
+        "--root",
+        space,
+        "--message",
+        "docs: x",
+        ".docfiel/manifest.json",
+    )
+
+
+def test_commits_a_manifest_with_the_names_of_secret_variables(space, capsys):
+    code, _, error = commit_manifest(
+        capsys, space, {fact.id: fact.hash for fact in SECRET_NAMES}
+    )
+
+    assert (code, error) == (0, "")
+    assert (
+        git(space, "show", "--name-only", "--format=", "HEAD")
+        == ".docfiel/manifest.json"
+    )
+
+
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [
+        (f"script:package.json:{FAKE_TOKEN}", "0" * 64),
+        # It has the shape of a hash, but it is not the one of its fact.
+        (SECRET_NAMES[0].id, "4f9a1c07" * 8),
+        (SECRET_NAMES[0].id, SECRET_NAMES[1].hash),
+    ],
+)
+def test_still_rejects_a_secret_in_the_manifest(space, capsys, name, value):
+    good = {SECRET_NAMES[2].id: SECRET_NAMES[2].hash}
+
+    code, _, error = commit_manifest(capsys, space, {**good, name: value})
+
+    assert code == 2
+    assert ".docfiel/manifest.json:" in error
+    assert "possible secret" in error
+    assert FAKE_TOKEN not in error
+    assert value not in error

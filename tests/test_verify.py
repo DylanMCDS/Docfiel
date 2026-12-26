@@ -146,6 +146,35 @@ def test_stops_as_soon_as_there_are_no_errors(repo, capsys):
     assert (code, summary["corrections"], summary["next"]) == (0, 1, "report")
 
 
+def test_checking_again_without_errors_is_not_a_correction(repo, capsys):
+    attempts = repo.parent / "attempts.json"
+
+    clean = [check(capsys, repo, "--attempts", attempts) for _ in range(6)]
+
+    assert [code for code, _, _ in clean] == [0] * 6
+    assert [summary["corrections"] for _, summary, _ in clean] == [0] * 6
+
+    # An error that appears later still has its three corrections, and only those.
+    break_readme(repo)
+    failing = [check(capsys, repo, "--attempts", attempts) for _ in range(5)]
+    assert [code for code, _, _ in failing] == [1, 1, 1, 1, 2]
+    assert [summary["corrections"] for _, summary, _ in failing[:4]] == [0, 1, 2, 3]
+
+
+def test_checks_without_errors_do_not_give_more_corrections(repo, capsys):
+    attempts = repo.parent / "attempts.json"
+    for _ in range(3):
+        break_readme(repo)
+        assert check(capsys, repo, "--attempts", attempts)[0] == 1
+        (repo / "README.md").write_text("```bash\nnpm run dev\n```\n")
+        assert check(capsys, repo, "--attempts", attempts)[0] == 0
+
+    assert check(capsys, repo, "--attempts", attempts)[1]["corrections"] == 3
+    break_readme(repo)
+    assert check(capsys, repo, "--attempts", attempts)[1]["next"] == "stop"
+    assert check(capsys, repo, "--attempts", attempts)[0] == 2
+
+
 def test_a_damaged_counter_does_not_start_again(repo, capsys):
     attempts = repo.parent / "attempts.json"
     attempts.write_text("oops")
