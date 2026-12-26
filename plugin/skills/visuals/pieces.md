@@ -20,7 +20,8 @@ A piece that does not apply is omitted, with its reason in the report.
 - **Nothing else in text:** no version, badges, features, technologies or buttons. Text that belongs to the object (the days on a pill box) is part of the drawing.
 - **Composition:** the shape of the object decides. A long one crosses the whole width with the text above; a tall one stands to one side; a landscape has the text in its sky; a path enters by one edge and leaves by another.
 - **Edges:** what continues in reality can leave the canvas (a court, a road, a roll of paper). What is complete stays whole, with air around it.
-- **Craft makes it attractive, not size or color.** Draw the object as it is: its section, its thread, its hinge. Look up how it works before drawing it.
+- **Craft makes it attractive, not size or color.** Draw the object as it is: its section, its thread, its hinge. The biggest shape carries the most detail; an empty rectangle in the middle of the scene is a drawing without finishing.
+- **Depth:** at least one thing passes in front of another, or has thickness.
 
 ## Flow
 **Shows** the same object changing at each real step, not boxes with names.

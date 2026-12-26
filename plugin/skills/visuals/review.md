@@ -32,15 +32,19 @@ Playwright's `reduced_motion` option does not reach an SVG inside an `<img>`: op
 Per piece: still scene at 840 and 360 px, in both themes, and the frames of the animation in one theme.
 
 - [ ] **Five seconds:** looking only at the image, you can say what the project does. Write that sentence and compare it with the story.
+- [ ] **Whole story:** point at what the user brings and at what they get. Both are drawn.
 - [ ] **Swap the name:** with another project's name it would stop making sense.
 - [ ] **Character:** each of the five answers can be seen, in the amount you wrote, and each has its evidence.
 - [ ] **Sober:** it is inside the limits of section 3. Cover the accent with your thumb: what remains is ink and grays.
+- [ ] **Measured:** width and height of the name, minimum text and strokes, compared with the limits as numbers and not by eye.
+- [ ] **Biggest shape:** it has parts someone would recognize.
 - [ ] **Phone:** everything written can be read at 360 px.
 - [ ] **Still:** with reduced motion nothing is missing, cut or half drawn.
 - [ ] **Any moment:** no frame looks broken, empty or unreadable. The name is visible in all of them.
 - [ ] **Cause:** nothing floats, passes through another thing or arrives before what brings it.
 - [ ] **Loop:** the end meets the beginning without a visible jump.
 - [ ] **Light theme:** it looks designed, not inverted or washed out.
+- [ ] **Dark theme:** squint. The accent is the first thing you see, not a light plane.
 - [ ] **Edges:** no text is cut or touches another element, also with a wider font.
 - [ ] **Set:** the pieces side by side look like the same project.
 - [ ] **Truth:** each color, name, command and number has its file.
@@ -56,6 +60,7 @@ One is enough to correct the piece.
 | Isometric cubes, floating planets, networks of dots, brains, robots, rockets, lightning bolts | The object the user really handles |
 | A huge name, thick filled silhouettes, heavy outlines: it looks like a cartoon | Smaller name, thin lines, volume by covering, one accent |
 | An icon next to the name: a symbol of the topic, with no detail | The real object, with its parts, doing its job |
+| The biggest shape is an empty rectangle | Its parts: fold, frame, print, joint, wear |
 | Everything appears by fading | Weight, order and cause |
 | The name in the system font, when the project has a voice | Lettering with the line of the scene |
 | Rows of equal rounded cards | Different silhouettes, or no container |

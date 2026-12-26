@@ -46,7 +46,7 @@ Score each from 0 to 2 and draw the highest. The two halves of a story can merge
 | Question | 0 | 2 |
 |---|---|---|
 | Could it belong to another project? | Any project of this kind | Only this one |
-| Is it understood with the motion stopped? | Needs the animation | The still scene tells it |
+| Is it understood with the motion stopped? | Needs the animation, or shows the gesture and not the result | The still scene tells it, with what the user gets |
 | Can it move truthfully? | It would only float or shine | Using the project is the motion |
 | Does it hold at 360 px wide? | Small details carry the meaning | The object and the accent are enough |
 | Does it use what the repo has? | All invented | Its colors and its shapes |
@@ -57,7 +57,7 @@ There is no list of styles or kinds of project to choose from. Answer five quest
 
 | Decision | Ask | Look at |
 |---|---|---|
-| **Lettering** | If the project spoke, how would its name be written? How much presence does it have? | Its logo and fonts, its texts, the objects of its world (a plan, a notebook, a sign) |
+| **Lettering** | If the project spoke, how would its name be written? How much presence does it have? | The `font-family` its styles declare, its logo, its texts, the objects of its world (a plan, a notebook, a sign) |
 | **Line** | Is it drawn with a ruler or with a hand? How much detail? | Icons, borders and corners, screens, the precision its users need |
 | **Color** | Which single thing deserves the accent, and how much of it: one mark, one whole object, or one small detail in several colors? | Its palette, and what the user looks for first |
 | **Motion** | What changes when someone uses it, and how much movement does it admit: one gesture, a short story, or a machine that never stops? With what weight and rhythm? | Its main verb, and the state in which people open it |
@@ -67,6 +67,7 @@ How to answer:
 - **Each answer fixes an amount, not only a kind.** Write it down ("one accent, on one row of seven"): the review compares the piece with it.
 - **The answers are independent.** Exact lines can go with a warm name; a lively motion, with a single color. Do not let one answer decide the others.
 - **Evidence, not the topic.** "It is for children" or "it is medical" is a guess about a whole field. "The buttons are 80 px and say Got it!" is evidence.
+- **A declared font is evidence.** Search the styles before writing that the repo has no lettering: its weight and proportions lead the letters you draw. Thin, round, geometric letters without a reason are a habit, not an answer.
 - **Silence means sober.** Without evidence for a decision, take the quietest option and say so in the report.
 - **If the evidence disagrees,** what the user sees beats what the README says, and today's code beats an old asset.
 - **Never name the result** ("technical", "playful"): a label brings its clichés with it.
@@ -81,8 +82,9 @@ Whatever the answers are, the piece stays inside these:
 | More than one color | Only in one small detail that the project really has or is about. All the color together stays under 5 % of the canvas |
 | Characters | Only if they belong to the product or its story, drawn small: a detail of the scene, not its subject |
 | Lines | 2 to 3 units for outlines, 1.5 for fine texture. Thicker only for what is solid (a rod, a sleeper) or carries the accent |
-| Name | Its capitals (or tallest letter) 70 to 115 units tall, and up to 40 % of the width |
-| Ink | Lines, letters and color together cover less than a fifth of the canvas. Background, shade and paper are the rest |
+| Name | Its capitals (or tallest letter) 70 to 115 units tall, and up to 480 units wide. A long name goes in two lines, with capitals of 70 to 80 |
+| Ink | Lines, letters and color together cover less than a fifth of the canvas, in both themes. The rest is background and shade |
+| Light materials in the dark theme | Paper, screens and walls become a dark shade with a light outline. A big light plane outshines the accent |
 
 ### The same five questions, different answers
 Fictional projects, to show the reasoning. Do not reuse the scenes.
@@ -97,7 +99,7 @@ Fictional projects, to show the reasoning. Do not reuse the scenes.
 
 Compare the piece with these and with the last README you made: if it shares the object, the lettering **and** the composition with one of them, something was decided by habit.
 
-Record for the report: the sentence, the direction chosen, the two rejected with one reason each, the five answers with their evidence, and which colors and shapes came from which file.
+Record for the report: the sentence, the direction chosen, the two rejected with one reason each, the five answers with their evidence (`file:line`), and which colors and shapes came from which file.
 
 ## 4. System shared by every piece in the README
 
@@ -110,10 +112,14 @@ Fix it once, before the first SVG, and keep it in all of them:
 
 ## 5. Order of work
 
-1. Inventory, sentence, three candidates and choice; then the five answers.
-2. Draw the **still scene** of the cover, in both themes, without animation. Review it at 360 px first.
-3. Add the motion that tells how it got there.
-4. Draw the other pieces that apply, with the same system.
-5. Review with [review.md](review.md), fix, and hand over to the verifier.
+One step at a time. Several pieces drawn in one go come out correct and flat.
+
+1. **Decide in writing.** Inventory, sentence, three candidates and choice, then the five answers. Put them in the notes before the first line of SVG.
+2. **Know the object.** List at least five parts that someone who uses it would recognize, and how they fit together. Those parts are the drawing.
+3. **Draw the cover alone:** the still scene, in both themes, without animation. Look at it at 360 px first and then at 840.
+4. **Correct it once more, always.** Write its three weakest points as a demanding stranger would, compare its measures with the limits, and fix them. The first draft is never the one you deliver.
+5. **Add the motion** that tells how the scene got there, and look at its frames.
+6. **Only now** draw the other pieces that apply, with the same system.
+7. Review the set with [review.md](review.md), fix, and hand over to the verifier.
 
 When the verifier returns an error, fix its cause in both themes. After three attempts, `init` leaves the piece as pending: never deliver one that fails as if it were done.
