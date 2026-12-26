@@ -15,3 +15,4 @@
 - 1798251786 | CLAIMED | claude-4 | heartbeat; lease until 1798266186 | Harness: unknown | Model: unknown
 - 1798253258 | CLAIMED | claude-4 | heartbeat; lease until 1798267658 | Harness: unknown | Model: unknown
 - 1798254310 | CLAIMED | claude-4 | checkpoint; next: After DOC-019 and DOC-020: rerun the 3 repos, then write docs/pilot/RESULTS.md with old and new figures; the private repo only as figures | Harness: unknown | Model: unknown
+- 1798254369 | AVAILABLE | claude-4 | release; claim released by claude-4; reason: -; summary kept | Harness: unknown | Model: unknown
