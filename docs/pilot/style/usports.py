@@ -96,7 +96,7 @@ def draw(t):
               (score + 1.26, rel(hx - 42, ground - 22) + ";opacity:1", GRAVITY), (score + 1.43, rel(hx - 52, ground) + ";opacity:1"), (gone, rel(hx - 74, ground) + ";opacity:1"), (gone + .3, rel(hx - 80, ground) + ";opacity:0"), (end, rel(bx, by) + ";opacity:0")]
     ball = f'<g class="{reel.move(*stops)}"><circle cx="{n(rest[0])}" cy="{n(rest[1])}" r="11" fill="{t["accent"]}"/><path d="M{n(rest[0] - 11)} {n(rest[1])}h22M{n(rest[0])} {n(rest[1] - 11)}v22" stroke="{t["ink"] if t["bg"] > "#8" else t["bg"]}" stroke-width="1.5" fill="none"/></g>'
     dots = "".join(f"M{n(bx + (hx - bx) * i / 40)} {n(fall(bx + (hx - bx) * i / 40))}l.1 0" for i in range(1, 38))
-    trail = reel.move((0, "transform:scaleX(0)"), (release, "transform:scaleX(0)"), (score, "transform:none"), (end - 1, "transform:none;opacity:1"), (end - .6, "transform:none;opacity:0"), (end, "transform:scaleX(0);opacity:0"))
+    trail = reel.move((0, "transform:scaleX(0)"), (release, "transform:scaleX(0)"), (score, "transform:none"), (end - .3, "transform:none", "step-end"), (end, "transform:scaleX(0)"))
     swish = reel.move((0, "transform:none"), (score, "transform:none", OUT), (score + .14, "transform:scale(.82,1.3)", "ease-in-out"), (score + .32, "transform:scale(1.1,.86)", "ease-in-out"), (score + .5, "transform:none"), (end, "transform:none"))
 
     # La canasta, de línea fina.
@@ -119,7 +119,7 @@ def draw(t):
     body = (f'<path d="{floor}" fill="{t["shade"]}"/><g fill="none" stroke="{t["soft"]}" stroke-width="2.5" stroke-linejoin="round"><path d="{court}"/></g>'
             f'<path d="{ring}" fill="{t["bg"]}" stroke="{t["soft"]}" stroke-width="2.5"/><path d="{code}{eyes}" fill="{t["soft"]}" fill-rule="evenodd"/>'
             f'<path class="{lit}" pathLength="1" stroke-dasharray="1" d="{ring}" fill="none" stroke="{t["accent"]}" stroke-width="5"/>'
-            f'{hoop}{back}<g clip-path="url(#trail)"><path d="{dots}" fill="none" stroke="{t["soft"]}" stroke-width="4" stroke-linecap="round"/></g>{ball}{rim}'
+            f'{hoop}{back}<g class="{reel.show(release - .3, end - 1, .3)}" clip-path="url(#trail)"><path d="{dots}" fill="none" stroke="{t["soft"]}" stroke-width="4" stroke-linecap="round"/></g>{ball}{rim}'
             f'<g class="{shadow}">{ellipse(fx + 2, fy + 5, 46, 11, f""" fill="{t["ink"]}" opacity=".28" """.rstrip())}</g>'
             f'<g class="q" fill="{t["ink"]}">{fly.replace("<path ", f"""<path class="{tile}" opacity="0" """)}</g>'
             f'<g clip-path="url(#rise)"><g class="{hop}"><g transform="translate({n(left)} {n(top)}) scale({k})" stroke-width="4" stroke-linejoin="round">{figure}</g></g></g>'

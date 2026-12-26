@@ -57,13 +57,14 @@ There is no list of styles or kinds of project to choose from. Answer five quest
 
 | Decision | Ask | Look at |
 |---|---|---|
-| **Lettering** | If the project spoke, how would its name be written? | Its logo and fonts, its texts, the objects of its world (a plan, a notebook, a sign) |
+| **Lettering** | If the project spoke, how would its name be written? How much presence does it have? | Its logo and fonts, its texts, the objects of its world (a plan, a notebook, a sign) |
 | **Line** | Is it drawn with a ruler or with a hand? How much detail? | Icons, borders and corners, screens, the precision its users need |
-| **Color** | Which single thing deserves the accent? | Its palette, and what the user looks for first |
-| **Motion** | What changes when someone uses it, and with what weight and rhythm? | Its main verb, and the state in which people open it |
+| **Color** | Which single thing deserves the accent, and how much of it: one mark, one whole object, or one small detail in several colors? | Its palette, and what the user looks for first |
+| **Motion** | What changes when someone uses it, and how much movement does it admit: one gesture, a short story, or a machine that never stops? With what weight and rhythm? | Its main verb, and the state in which people open it |
 | **Space** | How much can be on stage at once? | How dense its screens are, how much attention its users have |
 
 How to answer:
+- **Each answer fixes an amount, not only a kind.** Write it down ("one accent, on one row of seven"): the review compares the piece with it.
 - **The answers are independent.** Exact lines can go with a warm name; a lively motion, with a single color. Do not let one answer decide the others.
 - **Evidence, not the topic.** "It is for children" or "it is medical" is a guess about a whole field. "The buttons are 80 px and say Got it!" is evidence.
 - **Silence means sober.** Without evidence for a decision, take the quietest option and say so in the report.
@@ -79,20 +80,20 @@ Whatever the answers are, the piece stays inside these:
 | Accent | One, on the thing to look at first. Everything else is ink and two grays |
 | More than one color | Only in one small detail that the project really has or is about. All the color together stays under 5 % of the canvas |
 | Characters | Only if they belong to the product or its story, drawn small: a detail of the scene, not its subject |
-| Lines | 2 to 3 units for shapes, 1.5 for texture, up to 8 for the line that carries the accent |
-| Name | Capitals 70 to 115 units tall and up to 40 % of the width |
-| Plain space | At least half of the canvas is background or shade with nothing on it |
+| Lines | 2 to 3 units for outlines, 1.5 for fine texture. Thicker only for what is solid (a rod, a sleeper) or carries the accent |
+| Name | Its capitals (or tallest letter) 70 to 115 units tall, and up to 40 % of the width |
+| Ink | Lines, letters and color together cover less than a fifth of the canvas. Background, shade and paper are the rest |
 
 ### The same five questions, different answers
 Fictional projects, to show the reasoning. Do not reuse the scenes.
 
 | Evidence in the repo | Object and motion | Lettering, line and color |
 |---|---|---|
-| Pill reminders: one button per screen, 22 px text, "Take your time" | The weekly pill box from above. Today's lid opens slowly and two pills rise | Round, open letters; the fewest lines possible; the accent is today |
+| Pill reminders: one button per screen, 22 px text, "Take your time" | The weekly pill box from above. Today's lid springs open and the two pills hop with it | Round, open letters; the fewest lines possible; the accent is today |
 | Job queue: no interface, a README of guarantees, `retry()` | A rail yard from above. One car fails, backs up and leaves by another track | Heavy letters, like a station sign; exact parallel lines; the accent is the car that failed |
 | Tide model: papers cited, plots with thin axes | The machine that added waves with wheels. The pen draws their exact sum, without end | A book serif; the detail of an engraving; the accent is the curve |
 | Spelling game: hand-drawn buttons, "You did it!" | A kite. Letters arrive with the wind and, when the word is complete, the thing appears | Written by hand; loose lines; the kite is the only detail in several colors |
-| Hardware store stock: tables, a red "Below minimum" | Nuts on threaded rods. Sales lift them off, the order drops them back | Drafting letters; parts drawn with their real section; the accent is what must be ordered |
+| Garden diary: dates by hand, "what I sowed and when I harvest" | The soil in section. Each plant grows while the sun crosses, or the moon in the dark theme | Written by hand, thin; botanical detail; only what can be harvested has color |
 
 Compare the piece with these and with the last README you made: if it shares the object, the lettering **and** the composition with one of them, something was decided by habit.
 

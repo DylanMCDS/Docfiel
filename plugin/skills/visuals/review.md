@@ -24,7 +24,7 @@ A capture "after 4 seconds" is not reliable: headless browsers mix moments of di
 svg{--t:4s} *{animation-play-state:paused!important}
 ```
 
-Capture without `--force-prefers-reduced-motion`, at each moment of the story (what arrives, what changes, the rest, the way back) and at 0 % and 99 % of the cycle, which must match.
+Capture without `--force-prefers-reduced-motion`, at each moment of the story (what arrives, what changes, the rest, the way back) and every half second of the last two seconds of the cycle, where things that return the wrong way hide. The frames at 0 % and 99 % must match.
 
 Playwright's `reduced_motion` option does not reach an SVG inside an `<img>`: open the SVG directly, or start Chromium with `--force-prefers-reduced-motion`.
 
@@ -33,7 +33,7 @@ Per piece: still scene at 840 and 360 px, in both themes, and the frames of the 
 
 - [ ] **Five seconds:** looking only at the image, you can say what the project does. Write that sentence and compare it with the story.
 - [ ] **Swap the name:** with another project's name it would stop making sense.
-- [ ] **Character:** each of the five answers can be seen, and each has its evidence.
+- [ ] **Character:** each of the five answers can be seen, in the amount you wrote, and each has its evidence.
 - [ ] **Sober:** it is inside the limits of section 3. Cover the accent with your thumb: what remains is ink and grays.
 - [ ] **Phone:** everything written can be read at 360 px.
 - [ ] **Still:** with reduced motion nothing is missing, cut or half drawn.

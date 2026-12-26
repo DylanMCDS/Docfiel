@@ -18,7 +18,7 @@ A cover for a fictional clinic, with everything a piece needs. Copy the structur
 <title id="t">Turnero</title>
 <desc id="d">Two booking requests drop into the free gaps of a clinic's day.</desc>
 <style>
-.n{font:600 96px system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+.n{font:600 104px system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
 .p{font:400 44px system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
 @media (prefers-reduced-motion:no-preference){
 .drop{animation:drop 10s linear infinite both}
@@ -38,7 +38,7 @@ A cover for a fictional clinic, with everything a piece needs. Copy the structur
 <path class="drop" style="--d:.9s" d="M648 312H772V404H648ZM668 338H736M668 360H714"/>
 </g>
 </g>
-<text class="n" x="62" y="142" fill="#1d3a33" textLength="368" lengthAdjust="spacingAndGlyphs">Turnero</text>
+<text class="n" x="62" y="142" fill="#1d3a33" textLength="396" lengthAdjust="spacingAndGlyphs">Turnero</text>
 <text class="p" x="66" y="212" fill="#4f665f">Every request finds its gap</text>
 </g>
 </svg>
@@ -76,14 +76,14 @@ Depth comes from what covers what, not from shadows:
 1. **The drawing without animation is the whole scene.** Attributes describe it and the keyframes say how it got there. Whoever stops the motion sees the complete piece.
 2. **(V)** Everything that moves goes inside `@media (prefers-reduced-motion:no-preference)`.
 3. **Tell one use of the project,** in one of two ways:
-   - *A story* of 10 to 14 seconds: beginning, change and rest. The scene rests complete at least 30 % of the cycle.
+   - *A story* of 10 to 14 seconds: beginning, change and rest. The scene rests complete for at least 3 seconds in a row, enough to read the phrase.
    - *A machine that never stops*, if that is how the project works: slow, and with an end identical to its beginning.
 4. **Give things weight.** What falls accelerates (`cubic-bezier(.55,0,.9,.5)`) and bounces once; what a hand moves starts and ends softly; what the wind moves never stops at once. To appear by fading is the last option.
 5. **Respect cause and order.** The ball leaves the hand before it flies; a pile refills from the bottom. When many elements share a cycle, write their moments in seconds and convert them to percentages, instead of delaying a common animation: with delays they also leave in the order they came.
 6. A small secondary motion can go on during the rest (a breeze, a stream) if it is quieter than the story.
 7. Animate `transform`, `opacity` and `stroke-dashoffset`. Add `transform-origin` in canvas units when you scale or rotate.
 8. **Delays only with `--d`**, never inside `animation`, and always with `both`. The last rule of the skeleton adds it to `--t`, which lets the review freeze any moment. `--d` is inherited: set `--d:0s` in a child with its own animation.
-9. Close the loop: 100 % equals 0 %, or the jump happens outside the canvas or behind something.
+9. Close the loop: 100 % equals 0 %, or the jump happens outside the canvas or behind something. What left the canvas goes back in one jump (`animation-timing-function:step-end`): without it, it crosses the whole scene in reverse. `opacity` has no effect inside a `<clipPath>`: fade the clipped group.
 10. No more than 3 flashes per second, and no large areas that blink. Up to about 400 animated elements.
 
 | To tell | Technique |

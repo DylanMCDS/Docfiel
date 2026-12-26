@@ -13,10 +13,11 @@
 ## Qué cambió por eso
 - La guía no ofrece una lista de tonos. Hace cinco preguntas (letra, trazo, color, movimiento y espacio) y cada respuesta lleva su prueba en el repo.
 - Lo sobrio son límites medibles, iguales para todos los proyectos.
-- Se probó con cuatro proyectos sin parecido entre sí ni con los anteriores: Pauta, Andén, Cometa y Marea.
+- Se dibujaron cuatro portadas más, de proyectos sin parecido entre sí ni con los anteriores (Pauta, Andén, Cometa y Marea), para ver si la base sobria aguanta esa variedad.
+- Los límites salen de medir: la tinta cubre del 10 al 15 % en estas ocho portadas, el 9 % en la portada aprobada del piloto y el 34 % en la que se descartó por parecer caricatura.
 
 ## Lo que aún no está probado
-- Las ocho portadas las dibujó la misma persona que escribió la guía. Que otro agente llegue a este nivel solo con leerla se comprueba en DOC-015.
+- La guía aún no se ha usado en un repo real. Las ocho portadas se dibujaron antes de escribirla, y las hizo el mismo agente. Que otro llegue a este nivel solo con leerla se comprueba en DOC-015.
 - Seis de los ocho proyectos son ficticios: su evidencia está inventada para el ejemplo.
 
 ## Cómo se rehace

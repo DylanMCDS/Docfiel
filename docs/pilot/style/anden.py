@@ -66,27 +66,28 @@ def draw(t):
     def cls(stops, home, extra=""):
         rel = lambda p: f"transform:translate({n(p[0] - home[0])}px,{n(p[1] - home[1])}px) rotate({n(p[2])}deg){extra}"
         out = [(s, rel(p)) for s, p in stops]
+        out[-1] = (*out[-1], "step-end")  # ya fuera del lienzo: vuelve al principio de un salto, sin cruzarlo
         return reel.move(*out, (end, rel(stops[0][1])))
 
     cars = ""
     for i, track in enumerate((0, 3, 1)):
         stop, s = STOP[track], .1 + i * .95
         home = pose(track, stop)
-        c = cls(ride((track, -80, stop, s, s + 2.3), (track, stop, 1300, 11.6 + i * .12, 12.9 + i * .12)), home)
+        c = cls(ride((track, -80, stop, s, s + 2.3), (track, stop, 1300, 12.4 + i * .12, 13.6 + i * .12)), home)
         cars += f'<g transform="translate({n(home[0])} {n(home[1])})"><g class="{c}">{wagon(t["ink"], t["bg"])}</g></g>'
     # La que falla: entra en la vía 2, se marca, retrocede al tramo común y sale por la 4.
     fail, back = 900, 240
     home = pose(4, STOP[4])
-    trip = ride((2, -80, fail, 2.9, 5), (2, fail, back, 5.7, 7.2), (4, back, STOP[4], 7.5, 9.3), (4, STOP[4], 1300, 12, 13.3))
+    trip = ride((2, -80, fail, 2.9, 5), (2, fail, back, 5.7, 7.2), (4, back, STOP[4], 7.5, 9.3), (4, STOP[4], 1300, 12.75, 13.95))
     c = cls(trip, home)
-    mark = reel.show(5.05, 13.4, .25)
+    mark = reel.show(5.05, 13.95, .05)
     cars += f'<g transform="translate({n(home[0])} {n(home[1])})"><g class="{c}">{wagon(t["ink"], t["bg"])}<g class="{mark}">{wagon(t["accent"], t["bg"])}<path fill="{t["accent"]}" stroke="none" d="M-9 -9H9V9H-9Z"/></g></g></g>'
     # Su rastro queda a la vista: el intento, la vuelta y la salida buena.
     dots = lambda track, a, b: "".join(f"M{n(x)} {n(center(track, x))}l.1 0" for x in range(a, b, 17))
-    last = reel.move((0, "transform:scaleX(0)"), (7.6, "transform:scaleX(0)", SOFT), (9.2, "transform:none;opacity:1"), (12, "transform:none;opacity:1"), (12.4, "transform:none;opacity:0"), (end, "transform:scaleX(0);opacity:0"))
-    trace = (f'<g stroke="{t["accent"]}" stroke-width="5" stroke-linecap="round"><path class="{reel.show(5.7, 12, .5)}" d="{dots(2, 350, fail)}"/>'
-             f'<g clip-path="url(#out)"><path d="{dots(4, 390, STOP[4] - 60)}"/></g></g>'
-             f'<g class="{reel.show(5.2, 12, .3)}" stroke="{t["accent"]}" stroke-width="4"><path d="M{fail - 9} {TRACKS[2] - 9}l18 18m0 -18l-18 18"/></g>')
+    last = reel.move((0, "transform:scaleX(0)"), (7.6, "transform:scaleX(0)", SOFT), (9.2, "transform:none"), (13.5, "transform:none", "step-end"), (end, "transform:scaleX(0)"))
+    trace = (f'<g stroke="{t["accent"]}" stroke-width="5" stroke-linecap="round"><path class="{reel.show(5.7, 12.6, .5)}" d="{dots(2, 350, fail)}"/>'
+             f'<g class="{reel.show(7.3, 12.6, .3)}" clip-path="url(#out)"><path d="{dots(4, 390, STOP[4] - 60)}"/></g></g>'
+             f'<g class="{reel.show(5.2, 12.6, .3)}" stroke="{t["accent"]}" stroke-width="4"><path d="M{fail - 9} {TRACKS[2] - 9}l18 18m0 -18l-18 18"/></g>')
     return svg("Andén", "Un patio de vías visto desde arriba. Los vagones entran por un tramo común y cada uno sale a su vía. Uno, en color, falla en la tercera, retrocede y llega por la quinta: su recorrido queda punteado.", t, reel,
                f'<g fill="{t["shade"]}" stroke="{t["line"]}" stroke-width="2">{slabs}</g><g fill="none" stroke-linecap="butt"><path stroke="{t["line"]}" stroke-width="4" d="{ties}"/><path stroke="{t["soft"]}" stroke-width="2.5" stroke-linejoin="round" d="{rails}"/>{trace}{cars}</g>'
                + lettering("Andén", 70, 354, 66, 12, t["ink"], PLAIN, 34, "butt") + f'<text x="64" y="424" class="p" fill="{t["soft"]}">Ninguna tarea se pierde</text>',
