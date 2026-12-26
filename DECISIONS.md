@@ -25,3 +25,4 @@ Why: a reversible option after 15 min keeps work moving.
 - 1798255124 | DOC-020 | exempt only hashes that match their own fact id | Why: a real secret in the manifest must still fail
 - 1798255879 | DOC-019 | one drawn object per project, lettering of its own, motion with weight | Why: Dylan liked round 2 more but asked for more attractive art
 - 1798257070 | DOC-019 | no style categories, only shared limits | Why: Dylan: quiero que sea universal y no este encasillado en categorias
+- 1798257343 | DOC-019 | amount of color, line and motion comes from five answers | Why: criterion 2 asks how much, Dylan asked for no categories
