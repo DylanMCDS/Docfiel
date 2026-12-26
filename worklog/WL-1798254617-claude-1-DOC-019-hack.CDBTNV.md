@@ -15,3 +15,4 @@
 - 1798255879 | CLAIMED | claude-1 | checkpoint; next: Dylan's verdict on round 3 -> DECISION.md -> rewrite the 4 files of plugin/skills/visuals | Harness: claude-code | Model: claude-opus-5-6
 - 1798257070 | CLAIMED | claude-1 | checkpoint; next: get Dylan's explicit approval, record it in docs/pilot/style/DECISION.md, then uak done | Harness: claude-code | Model: claude-opus-5-6
 - 1798257343 | CLAIMED | claude-1 | checkpoint; next: Dylan's explicit approval, then DECISION.md, uak decision and uak done | Harness: claude-code | Model: claude-opus-5-6
+- 1798257662 | CLAIMED | claude-1 | pending decision DOC-019-1798257662; option: tono = five answers with evidence (lettering, line, color, motion, space), no style categories; Why: Dylan: 'es que quiero que sea universal y no esté encasillado en categorias'; approved the result with 'me gusta' | Harness: claude-code | Model: claude-opus-5-6
