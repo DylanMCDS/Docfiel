@@ -4,6 +4,7 @@
 # ledger: epoch, command, task, exit, code, ms, agent, harness (exit - = ended in an exec; #sum rows = older lines, counted)
 # ledger: epoch, command, task, exit, code, ms, agent, harness (exit - = ended in an exec; #sum rows = older lines, counted)
 # ledger: epoch, command, task, exit, code, ms, agent, harness (exit - = ended in an exec; #sum rows = older lines, counted)
+# ledger: epoch, command, task, exit, code, ms, agent, harness (exit - = ended in an exec; #sum rows = older lines, counted)
 1798239188	checkpoint	DOC-015	0	-	4000	claude-4	claude-code
 1798239199	checkpoint	DOC-015	0	-	4000	claude-4	claude-code
 1798239218	wait	-	4	-	3601000	claude-3	claude-code
@@ -125,3 +126,20 @@
 1798258878	done	DOC-019	0	-	11000	claude-1	claude-code
 1798258889	checkpoint	DOC-019	0	-	5000	claude-1	claude-code
 1798258894	wait	-	0	-	2187000	claude-2	claude-code
+1798258907	inbox	-	0	-	3000	claude-2	claude-code
+1798258910	review	DOC-019	0	-	8000	claude-2	claude-code
+1798258918	status	DOC-019	0	-	7000	claude-2	claude-code
+1798258946	inbox	-	0	-	3000	claude-2	claude-code
+1798258970	lint	-	0	-	5000	claude-2	claude-code
+1798258995	status	DOC-019	0	-	6000	claude-5	claude-code
+1798259013	status	DOC-019	0	-	1000	claude-5	claude-code
+1798259014	next	-	0	-	0	claude-5	claude-code
+1798259022	hook-digest	-	0	-	5000	-	claude-code
+1798258938	wait	DOC-019	4	-	540000	claude-1	claude-code
+1798259443	inbox	-	0	-	3000	claude-1	claude-code
+1798259446	status	DOC-019	0	-	3000	claude-1	claude-code
+1798259451	wait	DOC-019	4	-	541000	claude-1	claude-code
+1798259999	inbox	-	0	-	3000	claude-1	claude-code
+1798260002	status	DOC-019	0	-	3000	claude-1	claude-code
+1798260053	status	DOC-019	0	-	3000	claude-1	claude-code
+1798260614	inbox	-	0	-	5000	claude-1	claude-code
