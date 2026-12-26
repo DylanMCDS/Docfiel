@@ -27,3 +27,4 @@ Why: a reversible option after 15 min keeps work moving.
 - 1798257070 | DOC-019 | no style categories, only shared limits | Why: Dylan: quiero que sea universal y no este encasillado en categorias
 - 1798257343 | DOC-019 | amount of color, line and motion comes from five answers | Why: criterion 2 asks how much, Dylan asked for no categories
 - 1798257710 | DOC-019 | tono = five answers, no categories | Why: Dylan's words in docs/pilot/style/DECISION.md
+- 1798258889 | DOC-019 | order of work is one step at a time | Why: first test drew six images in one go and came out flat

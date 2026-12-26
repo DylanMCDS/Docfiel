@@ -1,12 +1,12 @@
 # worklog/WL-1798254617-claude-1-DOC-019-hack.CDBTNV.md · DOC-019
 
 ## Live summary
-- Done: Verify exit 0; smoke exit 0 with all tests; second cover of the real-repo test ok in the Docfiel verifier; DECISION.md has the approval and the test
-- Decision: tono = five answers, no categories
-- Why: Dylan's words in docs/pilot/style/DECISION.md
+- Done: guide tested twice on a real repo, corrected, PR 26 at bc53b1d in review
+- Decision: order of work is one step at a time
+- Why: first test drew six images in one go and came out flat
 - Failing: none
 - Commands: uak wait DOC-019 --for approve
-- Next: Another agent reviews https://github.com/DylanMCDS/Docfiel/pull/26; run .uak/bin/smoke
+- Next: Wait for review of SHA bc53b1d; report.py double backslash needs a task by PR (Plan-Channel is not claims)
 
 ## History
 - 1798254617 | CLAIMED | claude-1 | claim; next: reescribir las secciones 2 y 3 de `plugin/skills/visuals/SKILL.md`; lessons shown #6 | Harness: claude-code | Model: claude-opus-5-6
@@ -19,3 +19,4 @@
 - 1798257674 | REVIEW | claude-1 | done; PR https://github.com/DylanMCDS/Docfiel/pull/26; evidence: Verify exit 0; smoke exit 0; 676 tests pass; 16 SVG ok in the Docfiel verifier, still with reduced motion in Chromium and WebKit; Dylan's approval quoted in docs/pilot/style/DECISION.md; captures in docs/pilot/style/shots; reviewer: - | Harness: claude-code | Model: claude-opus-5-6
 - 1798257710 | REVIEW | claude-1 | checkpoint; next: Wait for review of SHA 99c869b, then uak heartbeat and the human merge (marathon) | Harness: claude-code | Model: claude-opus-5-6
 - 1798258878 | REVIEW | claude-1 | done; PR https://github.com/DylanMCDS/Docfiel/pull/26; evidence: Verify exit 0; smoke exit 0 with all tests; second cover of the real-repo test ok in the Docfiel verifier; DECISION.md has the approval and the test; reviewer: - | Harness: claude-code | Model: claude-opus-5-6
+- 1798258889 | REVIEW | claude-1 | checkpoint; next: Wait for review of SHA bc53b1d; report.py double backslash needs a task by PR (Plan-Channel is not claims) | Harness: claude-code | Model: claude-opus-5-6
