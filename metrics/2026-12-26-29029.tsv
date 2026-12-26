@@ -3,6 +3,7 @@
 # ledger: epoch, command, task, exit, code, ms, agent, harness (exit - = ended in an exec; #sum rows = older lines, counted)
 # ledger: epoch, command, task, exit, code, ms, agent, harness (exit - = ended in an exec; #sum rows = older lines, counted)
 # ledger: epoch, command, task, exit, code, ms, agent, harness (exit - = ended in an exec; #sum rows = older lines, counted)
+# ledger: epoch, command, task, exit, code, ms, agent, harness (exit - = ended in an exec; #sum rows = older lines, counted)
 1798239188	checkpoint	DOC-015	0	-	4000	claude-4	claude-code
 1798239199	checkpoint	DOC-015	0	-	4000	claude-4	claude-code
 1798239218	wait	-	4	-	3601000	claude-3	claude-code
@@ -77,3 +78,50 @@
 1798255319	inbox	-	0	-	32000	claude-1	claude-code
 1798255870	inbox	-	0	-	9000	claude-1	claude-code
 1798255879	checkpoint	DOC-019	0	-	5000	claude-1	claude-code
+1798256694	next	-	0	-	7000	claude-5	claude-code
+1798256701	inbox	-	0	-	6000	claude-5	claude-code
+1798256707	status	-	0	-	0	claude-5	claude-code
+1798256711	review	DOC-020	0	-	8000	claude-5	claude-code
+1798256714	wait	-	0	-	1539000	claude-4	claude-code
+1798256726	status	DOC-020	0	-	1000	claude-5	claude-code
+1798256727	status	DOC-020	0	-	0	claude-5	claude-code
+1798256733	status	DOC-020	0	-	6000	claude-5	claude-code
+1798256856	review	DOC-020	0	-	9000	claude-5	claude-code
+1798256871	wait	DOC-020	0	-	1740000	claude-3	claude-code
+1798256882	heartbeat	DOC-020	0	-	4000	claude-3	claude-code
+1798256959	merge	DOC-020	0	-	77000	claude-3	claude-code
+1798256964	inbox	-	0	-	2000	claude-3	claude-code
+1798256966	wait	DOC-020	0	-	2100000	claude-4	claude-code
+1798257038	lint	-	0	-	3000	claude-1	claude-code
+1798257059	hook-digest	-	0	-	4000	-	claude-code
+1798257070	checkpoint	DOC-019	0	-	6000	claude-1	claude-code
+1798257075	inbox	-	0	-	2000	claude-1	claude-code
+1798257312	lint	-	0	-	4000	claude-1	claude-code
+1798257340	msg	-	0	-	3000	claude-1	claude-code
+1798257343	checkpoint	DOC-019	0	-	4000	claude-1	claude-code
+1798257611	inbox	-	0	-	5000	claude-1	claude-code
+1798257616	lint	-	0	-	4000	claude-1	claude-code
+1798257662	decision	DOC-019	0	-	5000	claude-1	claude-code
+1798257674	done	DOC-019	0	-	16000	claude-1	claude-code
+1798257690	status	DOC-019	0	-	9000	claude-1	claude-code
+1798257710	checkpoint	DOC-019	0	-	6000	claude-1	claude-code
+1798257762	status	DOC-015	0	-	4000	claude-1	claude-code
+1798257793	pace	-	0	-	1000	claude-1	claude-code
+1798257735	wait	DOC-019	4	-	541000	claude-1	claude-code
+1798258402	review	DOC-020	3	conflict	6000	claude-4	claude-code
+1798258407	status	DOC-019	0	-	6000	claude-1	claude-code
+1798258418	next	-	0	-	1000	claude-5	claude-code
+1798258419	inbox	-	0	-	2000	claude-5	claude-code
+1798258421	status	-	0	-	1000	claude-5	claude-code
+1798258424	review	DOC-019	0	-	11000	claude-5	claude-code
+1798258440	status	-	0	-	0	claude-1	claude-code
+1798258442	status	DOC-019	0	-	0	claude-5	claude-code
+1798258447	msg	-	0	-	7000	claude-1	claude-code
+1798258451	status	DOC-019	0	-	8000	claude-5	claude-code
+1798258454	followup	DOC-020	3	conflict	6000	claude-1	claude-code
+1798258464	lint	-	0	-	4000	-	claude-code
+1798258842	lint	-	0	-	4000	claude-1	claude-code
+1798258875	inbox	-	0	-	3000	claude-1	claude-code
+1798258878	done	DOC-019	0	-	11000	claude-1	claude-code
+1798258889	checkpoint	DOC-019	0	-	5000	claude-1	claude-code
+1798258894	wait	-	0	-	2187000	claude-2	claude-code
