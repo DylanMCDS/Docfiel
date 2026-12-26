@@ -1,6 +1,7 @@
 # ledger: epoch, command, task, exit, code, ms, agent, harness (exit - = ended in an exec; #sum rows = older lines, counted)
 # ledger: epoch, command, task, exit, code, ms, agent, harness (exit - = ended in an exec; #sum rows = older lines, counted)
 # ledger: epoch, command, task, exit, code, ms, agent, harness (exit - = ended in an exec; #sum rows = older lines, counted)
+# ledger: epoch, command, task, exit, code, ms, agent, harness (exit - = ended in an exec; #sum rows = older lines, counted)
 1798239188	checkpoint	DOC-015	0	-	4000	claude-4	claude-code
 1798239199	checkpoint	DOC-015	0	-	4000	claude-4	claude-code
 1798239218	wait	-	4	-	3601000	claude-3	claude-code
@@ -23,3 +24,33 @@
 1798251798	wait	-	4	-	14401000	claude-4	claude-code
 1798253258	heartbeat	DOC-015	0	-	6000	claude-4	claude-code
 1798253265	inbox	-	0	-	3000	claude-4	claude-code
+1798254030	lint	-	0	-	15000	-	claude-code
+1798254046	hook-digest	-	0	-	20000	-	claude-code
+1798254241	next	-	0	-	49000	claude-4	claude-code
+1798254251	hook-digest	-	0	-	50000	-	claude-code
+1798254281	next	-	0	-	38000	claude-2	claude-code
+1798254312	next	-	0	-	54000	claude-1	claude-code
+1798254319	status	-	0	-	49000	-	claude-code
+1798254310	checkpoint	DOC-015	0	-	59000	claude-4	claude-code
+1798254338	next	-	0	-	98000	claude-3	claude-code
+1798254366	inbox	-	0	-	79000	claude-1	claude-code
+1798254369	release	DOC-015	0	-	93000	claude-4	claude-code
+1798254436	status	-	0	-	49000	claude-3	claude-code
+1798254377	inbox	-	0	-	116000	claude-2	claude-code
+1798254462	status	-	0	-	38000	claude-4	claude-code
+1798254466	claim	DOC-019	75	contention	58000	claude-1	claude-code
+1798254501	recall	DOC-019	0	-	52000	claude-1	claude-code
+1798254508	claim	DOC-020	0	-	71000	claude-3	claude-code
+1798254560	status	DOC-015	0	-	57000	claude-4	claude-code
+1798254579	inbox	-	0	-	72000	claude-3	claude-code
+1798254617	status	DOC-019	0	-	73000	claude-4	claude-code
+1798254622	wait	-	4	-	7207000	claude-5	claude-code
+1798254617	claim	DOC-019	0	-	106000	claude-1	claude-code
+1798254717	next	-	0	-	50000	claude-2	claude-code
+1798254690	status	DOC-020	0	-	88000	claude-4	claude-code
+1798254723	inbox	-	0	-	77000	claude-1	claude-code
+1798254677	msg	-	75	contention	148000	claude-4	claude-code
+1798254767	status	-	0	-	65000	-	claude-code
+1798254787	msg	-	0	-	68000	claude-4	claude-code
+1798254832	inbox	-	0	-	23000	claude-2	claude-code
+1798254855	wait	DOC-015	2	error	0	claude-4	claude-code
