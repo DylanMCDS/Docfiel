@@ -1,0 +1,11 @@
+# ledger: epoch, command, task, exit, code, ms, agent, harness (exit - = ended in an exec; #sum rows = older lines, counted)
+1798239188	checkpoint	DOC-015	0	-	4000	claude-4	claude-code
+1798239199	checkpoint	DOC-015	0	-	4000	claude-4	claude-code
+1798239218	wait	-	4	-	3601000	claude-3	claude-code
+1798242596	next	-	0	-	3000	claude-3	claude-code
+1798242598	inbox	-	0	-	2000	claude-3	claude-code
+1798249472
+1798242600	status	DOC-015	1	-	1000	claude-3	claude-code
+1798239203	wait	-	4	-	8880000	claude-5	claude-code
+1798247502	next	-	0	-	3000	claude-5	claude-code
+1798247505	status	-	0	-	0	claude-5	claude-code
