@@ -1,12 +1,12 @@
 # worklog/WL-1798238977-claude-4-DOC-015-hack.G8FZ70.md · DOC-015
 
 ## Live summary
-- Done: Trap run finished (outputs in /private/tmp/claude-501/s/654166176560/scratchpad/pilot15/trap); inventario and USports cut by the 5-hour limit
-- Decision: Run on clones with claude -p and --plugin-dir, stream-json for audit
-- Why: The person's repositories stay untouched and usage is measured
-- Failing: claude -p: You've hit your 5-hour limit, resets 7:30pm America/Mexico_City
-- Commands: bash /private/tmp/claude-501/s/654166176560/scratchpad/pilot.sh BASE (BASE/repo is a clean clone)
-- Next: Write docs/pilot/trap-repo.md from the trap run; after the reset rerun inventario and USports from clean clones; ask Dylan for the private repo path
+- Done: 4 runs finished: trap, inventario, USports, private (old visual style); docs/pilot/trap-repo.md pushed
+- Decision: Regenerate the 3 README after DOC-019 and DOC-020
+- Why: Dylan asked for a sober style that follows each repo's tone; the manifest bug hit 2 of 3 repos
+- Failing: none
+- Commands: bash S/pilot.sh BASE, S = the scratchpad of claude-4
+- Next: After DOC-019 and DOC-020: rerun the 3 repos, then write docs/pilot/RESULTS.md with old and new figures; the private repo only as figures
 
 ## History
 - 1798238977 | CLAIMED | claude-4 | claim; next: ejecutar `/docfiel:init` en inventario-ferreteria | Harness: unknown | Model: unknown
@@ -14,3 +14,4 @@
 - 1798239199 | CLAIMED | claude-4 | checkpoint; next: Write docs/pilot/trap-repo.md from the trap run; after the reset rerun inventario and USports from clean clones; ask Dylan for the private repo path | Harness: unknown | Model: unknown
 - 1798251786 | CLAIMED | claude-4 | heartbeat; lease until 1798266186 | Harness: unknown | Model: unknown
 - 1798253258 | CLAIMED | claude-4 | heartbeat; lease until 1798267658 | Harness: unknown | Model: unknown
+- 1798254310 | CLAIMED | claude-4 | checkpoint; next: After DOC-019 and DOC-020: rerun the 3 repos, then write docs/pilot/RESULTS.md with old and new figures; the private repo only as figures | Harness: unknown | Model: unknown
