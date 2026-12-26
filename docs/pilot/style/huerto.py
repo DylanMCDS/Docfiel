@@ -58,7 +58,7 @@ def draw(t):
     x, heads = 352, ""
     for deg, size in ((90, 74), (118, 74), (62, 74), (146, 70), (34, 70), (104, 50), (74, 48)):
         c, s = math.cos(math.radians(deg)), -math.sin(math.radians(deg))
-        p = lambda u, v: (x + size * (u * c - v * s), G - 2 + size * (u * s + v * c))
+        p = lambda u, v, c=c, s=s, size=size: (x + size * (u * c - v * s), G - 2 + size * (u * s + v * c))
         rim = [(.22, -.13), (.5, -.3), (.74, -.36), (.95, -.24), (1.03, 0), (.95, .24), (.74, .36), (.5, .3), (.22, .13)]
         d = f"M{x} {G - 2}"
         last = (0, 0)
@@ -117,7 +117,7 @@ def draw(t):
 
     # El cielo: el astro sube por su arco mientras crece la siembra.
     r, ox, oy = 240, 894, G
-    sun = f'<circle cx="{ox}" cy="{oy - r}" r="20"/>' + f'<path stroke-width="2.5" d="' + "".join(f"M{n(ox + 29 * math.cos(a))} {n(oy - r + 29 * math.sin(a))}L{n(ox + 37 * math.cos(a))} {n(oy - r + 37 * math.sin(a))}" for a in (i * math.pi / 6 for i in range(12))) + '"/>'
+    sun = f'<circle cx="{ox}" cy="{oy - r}" r="20"/>' + '<path stroke-width="2.5" d="' + "".join(f"M{n(ox + 29 * math.cos(a))} {n(oy - r + 29 * math.sin(a))}L{n(ox + 37 * math.cos(a))} {n(oy - r + 37 * math.sin(a))}" for a in (i * math.pi / 6 for i in range(12))) + '"/>'
     moon = f'<path d="M{ox + 8} {oy - r - 25}A26 26 0 1 0 {ox + 24} {oy - r + 14}A21 21 0 1 1 {ox + 8} {oy - r - 25}Z"/>'
     climb = reel.move((0, "transform:rotate(-96deg)"), (.2, "transform:rotate(-96deg)", "cubic-bezier(.3,.2,.4,1)"), (7, "transform:none"), (12.2, "transform:rotate(3deg)", "ease-in"), (13.6, "transform:rotate(3deg);opacity:0"), (14, "transform:rotate(-96deg);opacity:0"))
     path = "".join(f"M{n(ox + r * math.cos(a))} {n(oy - r * math.sin(a))}l.1 0" for a in (math.pi - .12 - i * .098 for i in range(14)))

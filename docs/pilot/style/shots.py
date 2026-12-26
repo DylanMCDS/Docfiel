@@ -3,11 +3,11 @@ import sys
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
+from build import NAMES
 from playwright.sync_api import sync_playwright
 
 HERE = Path(__file__).parent
 sys.path.insert(0, str(HERE.parents[2] / "plugin" / "scripts"))
-NAMES = ("tecnico", "trabajo", "personal", "expresivo")
 PAGE = {"light": "#ffffff", "dark": "#0d1117"}
 
 

@@ -1,0 +1,23 @@
+# Estilo de las piezas visuales
+
+- **Estado:** falta la aprobación final de Dylan.
+- **Comparación:** [`index.html`](index.html), con capturas en [`shots/`](shots/).
+- **Guía que sale de aquí:** `plugin/skills/visuals/`.
+
+## Qué dijo Dylan (2026-12-25)
+1. Ronda 1, cuatro tonos a línea fina: "el arte creo que se puede mejorar, pero tambien agrega cierta animacion cuando se pueda para que haya movimiento y sea mas expresivo las cosas que se quieren mostrar".
+2. Ronda 2, con historias en movimiento: "me gusta bastante más, pero siento que todavia puedes mejorar y hacerlo mas atractivo".
+3. Ronda 3, un objeto y una letra propios por proyecto: "me gustan pero siento que pueden existir más categorias, consideras que es adaptable?".
+4. Sobre la respuesta: "es que quiero que sea universal y no esté encasillado en categorias".
+
+## Qué cambió por eso
+- La guía no ofrece una lista de tonos. Hace cinco preguntas (letra, trazo, color, movimiento y espacio) y cada respuesta lleva su prueba en el repo.
+- Lo sobrio son límites medibles, iguales para todos los proyectos.
+- Se probó con cuatro proyectos sin parecido entre sí ni con los anteriores: Pauta, Andén, Cometa y Marea.
+
+## Lo que aún no está probado
+- Las ocho portadas las dibujó la misma persona que escribió la guía. Que otro agente llegue a este nivel solo con leerla se comprueba en DOC-015.
+- Seis de los ocho proyectos son ficticios: su evidencia está inventada para el ejemplo.
+
+## Cómo se rehace
+`python3 build.py` dibuja los SVG y `python3 shots.py CARPETA_TEMPORAL` los comprueba y los captura. El avatar de USports sale de su modelo 3D (`origin/main`, commit `ed901b05`) con los scripts de [`avatar/`](avatar/).

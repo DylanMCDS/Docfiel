@@ -1,15 +1,12 @@
-"""Dibuja los ejemplos de tono de DOC-019 en claro y en oscuro. Uso: python3 build.py"""
+"""Dibuja las portadas de ejemplo de DOC-019 en claro y en oscuro. Uso: python3 build.py"""
+from importlib import import_module
 from pathlib import Path
 
-import expresivo
-import personal
-import tecnico
-import trabajo
-
 HERE = Path(__file__).parent
+NAMES = ("tamiz", "ferreteria", "huerto", "usports", "pauta", "cometa", "marea", "anden")
 
 if __name__ == "__main__":
-    for piece in (tecnico, trabajo, personal, expresivo):
+    for name in NAMES:
+        piece = import_module(name)
         for theme in ("light", "dark"):
-            drawing = piece.draw(getattr(piece, theme.upper()))
-            (HERE / f"{piece.__name__}-{theme}.svg").write_text(drawing, encoding="utf-8")
+            (HERE / f"{name}-{theme}.svg").write_text(piece.draw(getattr(piece, theme.upper())), encoding="utf-8")

@@ -14,18 +14,18 @@ import numpy as np
 from playwright.sync_api import sync_playwright
 
 H, COLORS, UNITS = 1200, 16, 1300  # alto del render, colores y alto del dibujo (2.6 m)
-ARMS = dict(shLAbd=.05, shRAbd=.05)
-WIDE = dict(hipLAbd=.12, hipRAbd=.12, headFwd=-.1)
+ARMS = {"shLAbd": .05, "shRAbd": .05}
+WIDE = {"hipLAbd": .12, "hipRAbd": .12, "headFwd": -.1}
 POSES = [
     ("mano", {"dribble": .33}, .75),
     ("baja", {"dribble": .5}, .75),
     ("suelo", {"dribble": .66}, .75),
     ("carga", {"joints": dict(ARMS, spineFwd=.3, headFwd=-.05, hipLFwd=.8, hipRFwd=.75, kneeL=1.3, kneeR=1.25, shRFwd=.75, elR=1, shLFwd=.75, elL=1),
-               "ball": dict(x=0, y=.72, z=.5)}, .75),
+               "ball": {"x": 0, "y": .72, "z": .5}}, .75),
     ("sube", {"joints": dict(ARMS, spineFwd=.02, headFwd=-.12, hipLFwd=.45, hipRFwd=.4, kneeL=.8, kneeR=.75, shRFwd=1.75, elR=.7, shLFwd=1.75, elL=.7),
-              "ball": dict(x=0, y=1.2, z=.72)}, .75),
-    ("suelta", {"joints": dict(spineFwd=-.12, headFwd=-.22, hipLFwd=-.15, hipRFwd=.1, kneeL=.35, kneeR=.2, shRFwd=2.15, elR=0, shLFwd=2, elL=0, shLAbd=.15, shRAbd=.15)}, .75),
-    ("cae", {"joints": dict(spineFwd=.05, headFwd=-.2, hipLFwd=.4, hipRFwd=.35, kneeL=.7, kneeR=.65, shRFwd=2, elR=0, shLFwd=1.5, elL=.2, shLAbd=.15, shRAbd=.15)}, .75),
+              "ball": {"x": 0, "y": 1.2, "z": .72}}, .75),
+    ("suelta", {"joints": {"spineFwd": -.12, "headFwd": -.22, "hipLFwd": -.15, "hipRFwd": .1, "kneeL": .35, "kneeR": .2, "shRFwd": 2.15, "elR": 0, "shLFwd": 2, "elL": 0, "shLAbd": .15, "shRAbd": .15}}, .75),
+    ("cae", {"joints": {"spineFwd": .05, "headFwd": -.2, "hipLFwd": .4, "hipRFwd": .35, "kneeL": .7, "kneeR": .65, "shRFwd": 2, "elR": 0, "shLFwd": 1.5, "elL": .2, "shLAbd": .15, "shRAbd": .15}}, .75),
     ("celebra", {"joints": dict(WIDE, spineFwd=-.12, hipLFwd=.05, hipRFwd=.05, kneeL=.1, kneeR=.1, shRFwd=.3, elR=.1, shLFwd=.3, elL=.1, shLAbd=2.1, shRAbd=2.1)}, .45),
     ("celebra2", {"joints": dict(WIDE, spineFwd=.05, hipLFwd=.4, hipRFwd=.4, kneeL=.75, kneeR=.75, shRFwd=.3, elR=.4, shLFwd=.3, elL=.4, shLAbd=1.75, shRAbd=1.75)}, .45),
 ]

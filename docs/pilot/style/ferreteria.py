@@ -1,5 +1,5 @@
 """Ferretería, el repo piloto: piezas en varillas roscadas. Las ventas las bajan y una cruza el mínimo."""
-from kit import GRAVITY, OUT, PLAIN, SOFT, Reel, ellipse, lettering, line, n, polar, svg
+from kit import GRAVITY, OUT, PLAIN, SOFT, Reel, lettering, line, n, polar, svg
 
 LIGHT = {"bg": "#f7f8fa", "ink": "#18212c", "soft": "#5a6673", "line": "#b4bec9", "shade": "#e6eaef", "accent": "#c2491d", "deep": "#9c3812"}
 DARK = {"bg": "#141b22", "ink": "#eef1f4", "soft": "#9aa6b2", "line": "#46525e", "shade": "#212b35", "accent": "#f08146", "deep": "#c9602a"}
