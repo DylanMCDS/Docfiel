@@ -22,3 +22,4 @@ Why: a reversible option after 15 min keeps work moving.
 - 1798239199 | DOC-015 | Run on clones with claude -p and --plugin-dir, stream-json for audit | Why: The person's repositories stay untouched and usage is measured
 - 1798254310 | DOC-015 | Regenerate the 3 README after DOC-019 and DOC-020 | Why: Dylan asked for a sober style that follows each repo's tone; the manifest bug hit 2 of 3 repos
 - 1798254908 | DOC-019 | draw first, rewrite the skill after Dylan approves | Why: Dylan asked to see options before the skill changes
+- 1798255124 | DOC-020 | exempt only hashes that match their own fact id | Why: a real secret in the manifest must still fail
