@@ -30,7 +30,7 @@ def frames(engine, out):
     """Cinco momentos congelados con --t, sin movimiento reducido."""
     cells = ""
     for n in NAMES:
-        for s in (.6, 1.6, 3.2, 5, 8):
+        for s in (1.5, 3.2, 5.3, 6.6, 9):
             f = out / f"{engine}-{n}-{s}.svg"
             f.write_text((HERE / f"{n}-light.svg").read_text().replace("</style>", f"svg{{--t:{s}s}} *{{animation-play-state:paused!important}}</style>"))
             cells += f'<img src="{f.as_uri()}" width="320">'
@@ -44,6 +44,37 @@ def frames(engine, out):
         pg.screenshot(path=out / f"frames-{engine}.png", full_page=True)
         b.close()
     return f"{engine}: fotogramas listos"
+
+
+def still(engine):
+    """Con movimiento reducido, cada SVG abierto directamente no cambia en 1.2 s."""
+    with sync_playwright() as p:
+        b = getattr(p, engine).launch()
+        pages = []
+        for n in NAMES:
+            pg = b.new_page(viewport={"width": 1200, "height": 540}, reduced_motion="reduce")
+            pg.goto((HERE / f"{n}-light.svg").as_uri())
+            pages.append((n, pg, pg.screenshot()))
+        pages[0][1].wait_for_timeout(1200)
+        moving = [n for n, pg, first in pages if pg.screenshot() != first]
+        b.close()
+    return f"{engine} con movimiento reducido: " + (f"SE MUEVEN {moving}" if moving else "todo quieto")
+
+
+def loops():
+    """El ciclo largo termina como empieza: compara el primer instante con el último, sin los bucles cortos."""
+    import re
+    bad = []
+    for n in NAMES:
+        text = (HERE / f"{n}-light.svg").read_text()
+        for name, stops in re.findall(r"@keyframes (a\d+)\{((?:[\d.]+%\{[^}]*\})+)\}", text):
+            if re.search(rf"animation:{name} [\d.]+s linear infinite both alternate", text):
+                continue
+            ends = [re.sub(r";?animation-timing-function:[^;]*(\([^)]*\))?", "", s) for p, s in re.findall(r"([\d.]+)%\{([^}]*)\}", stops) if p in ("0", "100")]
+            if len(ends) != 2 or ends[0] != ends[1]:
+                bad.append((n, name, ends))
+    count = {n: sum(b[0] == n for b in bad) for n in NAMES}
+    return f"movimientos que se reinician fuera de la vista: {count}"
 
 
 def verifier(out):
@@ -61,6 +92,6 @@ if __name__ == "__main__":
     out.mkdir(parents=True, exist_ok=True)
     (HERE / "shots").mkdir(exist_ok=True)
     with ProcessPoolExecutor(4) as ex:
-        jobs = [ex.submit(sheet, w, out) for w in (840, 360)] + [ex.submit(frames, e, out) for e in ("chromium", "webkit")] + [ex.submit(verifier, out)]
+        jobs = [ex.submit(sheet, w, out) for w in (840, 360)] + [ex.submit(frames, e, out) for e in ("chromium", "webkit")] + [ex.submit(still, e) for e in ("chromium", "webkit")] + [ex.submit(loops), ex.submit(verifier, out)]
         for j in jobs:
             print(j.result())
