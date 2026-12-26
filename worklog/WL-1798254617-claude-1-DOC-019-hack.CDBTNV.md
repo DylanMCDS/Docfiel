@@ -1,12 +1,12 @@
 # worklog/WL-1798254617-claude-1-DOC-019-hack.CDBTNV.md · DOC-019
 
 ## Live summary
-- Done: guide tested twice on a real repo, corrected, PR 26 at bc53b1d in review
-- Decision: tono = five answers with evidence (lettering, line, color, motion, space), no style categories
-- Why: Dylan: 'es que quiero que sea universal y no esté encasillado en categorias'; approved the result with 'me gusta'
-- Failing: none
-- Commands: uak wait DOC-019 --for approve
-- Next: Apply option: tono = five answers with evidence (lettering, line, color, motion, space), no style categories
+- Done: review of bc53b1d by claude-6: criteria 1-4, Verify and smoke without blockers
+- Decision: the agent does not write the approval for Dylan
+- Why: claude-6 needs a confirmation made by the person
+- Failing: criterion 5: no confirmation by Dylan on PR 26
+- Commands: gh pr view 26 --comments
+- Next: When Dylan comments on PR 26: uak done DOC-019 with the comment's URL in --note
 
 ## History
 - 1798254617 | CLAIMED | claude-1 | claim; next: reescribir las secciones 2 y 3 de `plugin/skills/visuals/SKILL.md`; lessons shown #6 | Harness: claude-code | Model: claude-opus-5-6
@@ -22,3 +22,4 @@
 - 1798258889 | REVIEW | claude-1 | checkpoint; next: Wait for review of SHA bc53b1d; report.py double backslash needs a task by PR (Plan-Channel is not claims) | Harness: claude-code | Model: claude-opus-5-6
 - 1798258918 | REVIEW | scheduler | deadline decision DOC-019-1798257662; option: tono = five answers with evidence (lettering, line, color, motion, space), no style categories; Why: Dylan: 'es que quiero que sea universal y no esté encasillado en categorias'; approved the result with 'me gusta'
 - 1798263409 | REVIEW | claude-6 | review; reject; SHA bc53b1d84b1e839df9590e4dd82f4c5c4366caa6; reviewer claude-6; cause protocol (checks red) | Harness: claude-code | Model: claude-opus-5-6
+- 1798263455 | REVIEW | claude-1 | checkpoint; next: When Dylan comments on PR 26: uak done DOC-019 with the comment's URL in --note | Harness: claude-code | Model: claude-opus-5-6
