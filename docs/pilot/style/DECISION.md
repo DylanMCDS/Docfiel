@@ -1,6 +1,6 @@
 # Estilo de las piezas visuales
 
-- **Estado:** falta la aprobación final de Dylan.
+- **Estado:** aprobado por Dylan el 2026-12-25.
 - **Comparación:** [`index.html`](index.html), con capturas en [`shots/`](shots/).
 - **Guía que sale de aquí:** `plugin/skills/visuals/`.
 
@@ -9,6 +9,7 @@
 2. Ronda 2, con historias en movimiento: "me gusta bastante más, pero siento que todavia puedes mejorar y hacerlo mas atractivo".
 3. Ronda 3, un objeto y una letra propios por proyecto: "me gustan pero siento que pueden existir más categorias, consideras que es adaptable?".
 4. Sobre la respuesta: "es que quiero que sea universal y no esté encasillado en categorias".
+5. Ronda 4, ocho portadas y la guía sin categorías. A la pregunta "¿apruebas como definitivos este estilo y la guía sin categorías, o qué cambiarías?" respondió: "me gusta".
 
 ## Qué cambió por eso
 - La guía no ofrece una lista de tonos. Hace cinco preguntas (letra, trazo, color, movimiento y espacio) y cada respuesta lleva su prueba en el repo.
