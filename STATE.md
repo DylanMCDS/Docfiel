@@ -1,17 +1,16 @@
 # STATE
 
 Phase: execution
-Updated: 1798256887
+Updated: 1798256959
 AVAILABLE: DOC-015 
 CLAIMED: DOC-019 
 BLOCKED: -
-REVIEW: DOC-020 
-INTEGRATED: (17; last 12) ... DOC-006 DOC-007 DOC-008 DOC-009 DOC-010 DOC-011 DOC-012 DOC-013 DOC-014 DOC-016 DOC-017 DOC-018 
+REVIEW: -
+INTEGRATED: (18; last 12) ... DOC-007 DOC-008 DOC-009 DOC-010 DOC-011 DOC-012 DOC-013 DOC-014 DOC-016 DOC-017 DOC-018 DOC-020 
 CANCELLED: -
 
 Claims (first 24; status --task ID shows detail):
 DOC-019 | CLAIMED | claude-1 | until 1798270279
-DOC-020 | REVIEW | claude-3 | until 1798343282
 
 Blockers: BLOCKED tasks; use status --task ID --summary.
 Current decisions (last 5):
