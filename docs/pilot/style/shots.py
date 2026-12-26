@@ -27,13 +27,13 @@ def sheet(width, out):
 
 
 def frames(engine, out):
-    """Cuatro momentos congelados con --t, sin movimiento reducido."""
+    """Cinco momentos congelados con --t, sin movimiento reducido."""
     cells = ""
     for n in NAMES:
-        for s in (0, .8, 1.8, 6):
+        for s in (.6, 1.6, 3.2, 5, 8):
             f = out / f"{engine}-{n}-{s}.svg"
             f.write_text((HERE / f"{n}-light.svg").read_text().replace("</style>", f"svg{{--t:{s}s}} *{{animation-play-state:paused!important}}</style>"))
-            cells += f'<img src="{f.as_uri()}" width="400">'
+            cells += f'<img src="{f.as_uri()}" width="320">'
     page = out / f"frames-{engine}.html"
     page.write_text(f'<body style="margin:0;width:1600px;font-size:0">{cells}')
     with sync_playwright() as p:
