@@ -1,12 +1,12 @@
 # worklog/WL-1798254617-claude-1-DOC-019-hack.CDBTNV.md · DOC-019
 
 ## Live summary
-- Done: all criteria, PR 26 in review at 99c869b
+- Done: Verify exit 0; smoke exit 0 with all tests; second cover of the real-repo test ok in the Docfiel verifier; DECISION.md has the approval and the test
 - Decision: tono = five answers, no categories
 - Why: Dylan's words in docs/pilot/style/DECISION.md
 - Failing: none
 - Commands: uak wait DOC-019 --for approve
-- Next: Wait for review of SHA 99c869b, then uak heartbeat and the human merge (marathon)
+- Next: Another agent reviews https://github.com/DylanMCDS/Docfiel/pull/26; run .uak/bin/smoke
 
 ## History
 - 1798254617 | CLAIMED | claude-1 | claim; next: reescribir las secciones 2 y 3 de `plugin/skills/visuals/SKILL.md`; lessons shown #6 | Harness: claude-code | Model: claude-opus-5-6
@@ -18,3 +18,4 @@
 - 1798257662 | CLAIMED | claude-1 | pending decision DOC-019-1798257662; option: tono = five answers with evidence (lettering, line, color, motion, space), no style categories; Why: Dylan: 'es que quiero que sea universal y no esté encasillado en categorias'; approved the result with 'me gusta' | Harness: claude-code | Model: claude-opus-5-6
 - 1798257674 | REVIEW | claude-1 | done; PR https://github.com/DylanMCDS/Docfiel/pull/26; evidence: Verify exit 0; smoke exit 0; 676 tests pass; 16 SVG ok in the Docfiel verifier, still with reduced motion in Chromium and WebKit; Dylan's approval quoted in docs/pilot/style/DECISION.md; captures in docs/pilot/style/shots; reviewer: - | Harness: claude-code | Model: claude-opus-5-6
 - 1798257710 | REVIEW | claude-1 | checkpoint; next: Wait for review of SHA 99c869b, then uak heartbeat and the human merge (marathon) | Harness: claude-code | Model: claude-opus-5-6
+- 1798258878 | REVIEW | claude-1 | done; PR https://github.com/DylanMCDS/Docfiel/pull/26; evidence: Verify exit 0; smoke exit 0 with all tests; second cover of the real-repo test ok in the Docfiel verifier; DECISION.md has the approval and the test; reviewer: - | Harness: claude-code | Model: claude-opus-5-6
