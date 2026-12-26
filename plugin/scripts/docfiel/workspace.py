@@ -16,10 +16,11 @@ import subprocess
 import sys
 from pathlib import Path, PurePosixPath
 
-from docfiel.model import ContractError, Finding, loads
+from docfiel.model import CONFIDENCES, ContractError, Fact, Finding, Section, loads
 from docfiel.secrets import find_secrets, is_secret_file
 
 BRANCH = "docfiel-docs"
+MANIFEST = ".docfiel/manifest.json"  # the one of sections.py, which imports this module
 STATE = "docfiel-workspace.json"  # in the Git folder of the worktree, never in a commit
 # With them, Git would work on the repository of whoever called this program.
 _REDIRECTS = {
@@ -135,9 +136,11 @@ def commit(root, message, files):
             raise WorkspaceError(f"{name} is a file for secrets")
         if not path.is_file():
             raise WorkspaceError(f"{name} is not a file")
-        for secret in find_secrets(
-            name, path.read_text(encoding="utf-8", errors="replace")
-        ):
+        text = path.read_text(encoding="utf-8", errors="replace")
+        hashes = _fact_hashes(text) if clean == MANIFEST else set()
+        for secret in find_secrets(name, text):
+            if secret.value in hashes:
+                continue
             raise WorkspaceError(
                 f"{name}:{secret.line} has a possible secret ({secret.kind})"
             )
@@ -231,6 +234,37 @@ def main(argv):
         return 2
     print(json.dumps(result, ensure_ascii=False, indent=2))
     return 0
+
+
+def _fact_hashes(manifest):
+    """The hashes of a manifest that really are the ones of their facts.
+
+    Next to a fact such as WORKER_TOKEN, its hash looks like the value of a secret. Each one is
+    calculated again from the id of its fact, so any other value there is still suspicious.
+    """
+    try:
+        sections = loads(Section, manifest)
+    except ContractError:
+        return set()
+    return {
+        digest
+        for section in sections
+        for fact_id, digest in section.facts.items()
+        if digest in _possible_hashes(fact_id)
+    }
+
+
+def _possible_hashes(fact_id):
+    """The hashes of the facts with this id: a path or a value may have a colon too."""
+    kind, _, rest = fact_id.partition(":")
+    parts = rest.split(":")
+    for cut in range(1, len(parts)):
+        file, value = ":".join(parts[:cut]), ":".join(parts[cut:])
+        for confidence in CONFIDENCES:
+            try:
+                yield Fact(kind, value or None, file, 1, confidence).hash
+            except ContractError:
+                continue
 
 
 def _names(root, *args):

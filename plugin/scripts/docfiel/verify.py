@@ -132,14 +132,18 @@ def _documents(root, names):
     return list(dict.fromkeys(docs))
 
 
-def _checks_done(path):
-    """How many checks the counter has. A damaged one is an error: it must not start again."""
+def _corrections(path):
+    """How many corrections there are with this check: one for each check that found errors before.
+
+    A damaged counter is an error: it must not start again.
+    """
     if not path.exists():
         return 0
     try:
-        done = json.loads(path.read_text(encoding="utf-8"))["checks"]
-        if type(done) is int and done >= 0:
-            return done
+        counter = json.loads(path.read_text(encoding="utf-8"))
+        done, failed = counter["corrections"], counter["failed"]
+        if type(done) is int and done >= 0 and type(failed) is bool:
+            return done + failed
     except (ValueError, KeyError, TypeError):
         pass
     raise VerifyError(f"{path} is not a counter of corrections")
@@ -155,13 +159,13 @@ def main(argv):
     parser.add_argument(
         "--attempts",
         type=Path,
-        help=f"counter of corrections: after the first check, only {MAX_ATTEMPTS} more are done",
+        help=f"counter of corrections: only {MAX_ATTEMPTS} checks are done after one with errors",
     )
     parser.add_argument("docs", nargs="+", help="documents, relative to the root")
     options = parser.parse_args(argv)
     try:
         _hide_again(options.root)
-        corrections = _checks_done(options.attempts) if options.attempts else None
+        corrections = _corrections(options.attempts) if options.attempts else None
         if corrections is not None and corrections > MAX_ATTEMPTS:
             raise VerifyError(
                 f"the {MAX_ATTEMPTS} corrections were already used: what still fails is pending"
@@ -171,7 +175,9 @@ def main(argv):
         findings = verify(options.root, docs, facts)
         options.out.write_text(dumps(Finding, findings), encoding="utf-8")
         if options.attempts:
-            counter = json.dumps({"checks": corrections + 1})
+            counter = json.dumps(
+                {"corrections": corrections, "failed": bool(exit_code(findings))}
+            )
             options.attempts.write_text(counter, encoding="utf-8")
     except (
         VerifyError,

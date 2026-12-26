@@ -94,6 +94,15 @@ def test_says_that_nothing_is_pending_only_when_it_is_true(write):
     assert "Nothing" not in sections(write(FINDINGS))["Pending"]
 
 
+def test_says_that_no_check_fails(write):
+    # The notes may tell what is pending: the checks only know about themselves.
+    english = write(FINDINGS[:1])
+    spanish = write(FINDINGS[:1], None, "--language", "es")
+
+    assert sections(english)["Pending"].strip() == "Nothing fails in the checks."
+    assert sections(spanish)["Pendiente"].strip() == "Ninguna comprobación falla."
+
+
 def test_warnings_of_what_exists_are_for_a_person_to_decide(write):
     low = Finding("visuals", "warning", "cover.svg", None, "Low contrast.", "exists")
     found = sections(write([low]))

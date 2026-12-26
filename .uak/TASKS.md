@@ -240,7 +240,7 @@ Spec 001: `docs/specs/001-init/`. Las fases 3 y 4 (`batch`, PR automáticos, `up
 - **Priority:** P0
 - **Estimate:** 6 h
 - **Rubric / Spec:** `docs/specs/001-init/spec.md`
-- **Depends on:** DOC-013, DOC-014, DOC-018
+- **Depends on:** DOC-013, DOC-014, DOC-018, DOC-019, DOC-020
 - **Paths:** docs/pilot/RESULTS.md, docs/pilot/trap-repo.md
 - **Acceptance:**
   - los 3 README pasan el verificador y Dylan los publicaría sin retocar el diseño
@@ -303,3 +303,37 @@ Spec 001: `docs/specs/001-init/`. Las fases 3 y 4 (`batch`, PR automáticos, `up
 - **Tests:** a_test_file_that_does_not_exist_is_an_error, an_unknown_option_of_a_module_is_an_error, nothing_hides_the_commands_that_follow, the_value_of_an_option_is_not_a_file_or_a_service, never_shows_the_credentials_of_a_link, an_indented_open_fence_does_not_hide_images, does_not_commit_in_another_branch
 - **Verify:** `uv run pytest -q tests/test_check_claims.py tests/test_check_visuals.py tests/test_workspace.py`
 - **Next step:** escribir los tests con los casos de las revisiones
+
+## DOC-019 · Las piezas visuales son sobrias y siguen el tono de cada repo
+
+- **Type:** feature
+- **Priority:** P0
+- **Estimate:** 2 h
+- **Rubric / Spec:** `docs/specs/001-init/spec.md`
+- **Depends on:** DOC-011
+- **Paths:** plugin/skills/visuals/, docs/pilot/style/
+- **Acceptance:**
+  - la base es formal y minimalista: espacio, línea fina, neutros y un solo acento; la ilustración colorida o de personajes es un detalle mínimo
+  - antes de dibujar se decide el tono del repo con evidencia suya (interfaz, público, textos), y ese tono fija cuánto color, trazo y movimiento admite
+  - la guía ya no exige un nombre gigante, una figura que domine ni que algo se salga del borde
+  - la historia sigue saliendo de algo propio del proyecto: dos repos distintos no producen la misma portada
+  - hay ejemplos dibujados de al menos tres tonos distintos, en claro y oscuro, y Dylan aprueba el estilo
+- **Test-First:** no (es criterio de diseño; lo juzga Dylan y se evalúa en DOC-015)
+- **Verify:** `test -s plugin/skills/visuals/SKILL.md && test -d docs/pilot/style && bash .uak/bin/uak lint`
+- **Next step:** reescribir las secciones 2 y 3 de `plugin/skills/visuals/SKILL.md`
+
+## DOC-020 · Docfiel guarda su manifiesto y cuenta bien las correcciones
+
+- **Type:** bug
+- **Priority:** P0
+- **Estimate:** 1 h
+- **Rubric / Spec:** `docs/specs/001-init/spec.md`
+- **Depends on:** DOC-010, DOC-013
+- **Paths:** plugin/scripts/docfiel/workspace.py, plugin/scripts/docfiel/report.py, plugin/scripts/docfiel/verify.py, tests/test_workspace.py, tests/test_report.py, tests/test_verify.py
+- **Acceptance:**
+  - `workspace commit` acepta el manifiesto aunque una variable se llame `WORKER_TOKEN` o `ANTHROPIC_API_KEY`, y sigue rechazando un secreto de verdad puesto en ese archivo
+  - volver a comprobar documentos que no tenían errores no cuenta como corrección
+  - si no falla nada, el reporte dice que ninguna comprobación falla, no que no queda nada pendiente
+- **Tests:** commits_a_manifest_with_the_names_of_secret_variables, still_rejects_a_secret_in_the_manifest, checking_again_without_errors_is_not_a_correction, says_that_no_check_fails
+- **Verify:** `uv run pytest -q tests/test_workspace.py tests/test_report.py tests/test_verify.py`
+- **Next step:** escribir los tests con el manifiesto de un repo que usa `WORKER_TOKEN`
