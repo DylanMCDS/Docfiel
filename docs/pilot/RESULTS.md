@@ -3,7 +3,7 @@
 **Estado (2026-12-26):** los tres README pasan el verificador sin errores. Dos comprobaciones solo puede hacerlas una persona:
 
 - [x] Dylan publicaría los tres sin retocar el diseño. Los vio ya dibujados el 2026-12-26 y, a esa pregunta, respondió: «si, me gustan todos».
-- [ ] Una persona ajena instala cada proyecto solo con leer su README.
+- [ ] Una persona ajena instala cada proyecto solo con leer su README. **No se hizo.** El 2026-12-26 Dylan aceptó en su lugar la [simulación de un agente](#simulación-de-una-persona-nueva-en-un-cuarto-repo), sabiendo que no equivale y que no cubre estos tres repos.
 
 La prueba con instrucciones maliciosas está en [`trap-repo.md`](trap-repo.md).
 
@@ -52,7 +52,7 @@ Solo una parte, y no sustituye a la persona ajena. En una copia nueva de inventa
 
 ## Simulación de una persona nueva en un cuarto repo
 
-SpeedHack (`rvvictor/Hacktoberfest-Axolutions`), elegido por Dylan. **La hizo un agente, no una persona ajena,** así que no cierra ese criterio.
+SpeedHack (`rvvictor/Hacktoberfest-Axolutions`), elegido por Dylan. **La hizo un agente que ya había visto el repo, no una persona ajena.**
 
 Docfiel tardó 5 min 36 s, con 0 correcciones, 123 afirmaciones comprobadas, 0 errores y 3.05 USD de uso estimado. Después, el agente siguió el README en una copia nueva, sin variables de entorno propias:
 
