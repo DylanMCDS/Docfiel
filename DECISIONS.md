@@ -30,3 +30,4 @@ Why: a reversible option after 15 min keeps work moving.
 - 1798258889 | DOC-019 | order of work is one step at a time | Why: first test drew six images in one go and came out flat
 - 1798258918 | deadline decision/DOC-019-1798257662/1798258562 | REVERSIBLE_AND_LOG | Option: tono = five answers with evidence (lettering, line, color, motion, space), no style categories; Why: Dylan: 'es que quiero que sea universal y no esté encasillado en categorias'; approved the result with 'me gusta'; no money, accounts, publishing or scope expansion.
 - 1798263455 | DOC-019 | the agent does not write the approval for Dylan | Why: claude-6 needs a confirmation made by the person
+- 1798335726 | DOC-015 | private repo stays in English; inventario in Spanish | Why: Dylan saw them rendered and approved all
