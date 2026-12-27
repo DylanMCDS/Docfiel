@@ -50,6 +50,25 @@ Aquí la duración es la que registra Claude Code en las dos pasadas. En la prim
 
 Solo una parte, y no sustituye a la persona ajena. En una copia nueva de inventario-ferreteria, el menú de consola abre sin instalar nada, como dice su README. No se instalaron dependencias ni se probaron la ventana, la API ni los otros dos repos.
 
+## Simulación de una persona nueva en un cuarto repo
+
+SpeedHack (`rvvictor/Hacktoberfest-Axolutions`), elegido por Dylan. **La hizo un agente, no una persona ajena,** así que no cierra ese criterio.
+
+Docfiel tardó 5 min 36 s, con 0 correcciones, 123 afirmaciones comprobadas, 0 errores y 3.05 USD de uso estimado. Después, el agente siguió el README en una copia nueva, sin variables de entorno propias:
+
+| Paso del README | Resultado |
+|---|---|
+| Instalar, compilar y abrir la demo | Funcionó a la primera, en 5 s y con `uv` y Node.js ya instalados |
+| Ver el tablero y preguntar en la sala de pitch | Funcionó, sin errores en el navegador |
+| Modo de desarrollo, pruebas de Python y lint de la interfaz | Funcionó: 365 pruebas pasan y 1 se omite |
+| Proveedores reales, `ruff`, `e2e/judge_path.py` y la verificación completa | No se probó |
+
+Dónde se atoraría alguien nuevo:
+
+- El README no dice cómo descargar el proyecto: empieza en «from a fresh checkout».
+- La instalación, escrita a mano, menciona un «UAK worktree» y el puerto de una tarea interna. Docfiel no la cambió porque no es falsa; propuso quitar la nota del puerto.
+- El tablero tarda unos 15 s en llenarse y el README no lo avisa.
+
 ## Qué conviene saber
 
 - **Idioma sin nadie presente:** Docfiel usa inglés aunque el README esté en otro idioma, y el resultado queda mezclado. Con una persona, lo pregunta.
