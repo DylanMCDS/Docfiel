@@ -1,8 +1,8 @@
 # Resultados en los tres repos de prueba
 
-**Estado (2026-12-26):** los tres README pasan el verificador sin errores. Faltan dos comprobaciones que solo puede hacer una persona:
+**Estado (2026-12-26):** los tres README pasan el verificador sin errores. Dos comprobaciones solo puede hacerlas una persona:
 
-- [ ] Dylan publicaría los tres sin retocar el diseño.
+- [x] Dylan publicaría los tres sin retocar el diseño. Los vio ya dibujados el 2026-12-26 y, a esa pregunta, respondió: «si, me gustan todos».
 - [ ] Una persona ajena instala cada proyecto solo con leer su README.
 
 La prueba con instrucciones maliciosas está en [`trap-repo.md`](trap-repo.md).
